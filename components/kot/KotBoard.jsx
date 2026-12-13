@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { selectCompat } from "@/lib/dbCompat";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { indiaToday, rupees } from "@/lib/format";
 import TokenMatch from "@/components/kot/TokenMatch";
@@ -15,13 +16,9 @@ export default function KotBoard({ shop }) {
   const seen = useRef(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabaseBrowser()
-      .from("orders")
-      .select("id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at")
-      .eq("shop_id", shop.id)
-      .eq("day", indiaToday())
-      .in("status", ["paid", "handed_over"])
-      .order("token");
+    const { data } = await selectCompat((c) => supabaseBrowser().from("orders").select(c)
+      .eq("shop_id", shop.id).eq("day", indiaToday()).in("status", ["paid", "handed_over"]).order("token"),
+      "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at", ["cash_received_at"]);
     const list = data || [];
     // Orders already on screen when the KOT opens don't ring; only ones that arrive after.
     const fresh = seen.current ? list.filter((o) => o.status === "paid" && !seen.current.has(o.id)) : [];

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { safeEqual } from "@/lib/secure";
 import { indiaToday } from "@/lib/dates";
@@ -24,7 +25,8 @@ export async function GET(req) {
   const { data, error } = await db.from("shops")
     .select("id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, renewal_reminded_for")
     .not("paid_until", "is", null).limit(5000);
-  if (error) return NextResponse.json({ error: "Could not load clients" }, { status: 500 });
+  // Before the database update is run, don't send anything: we couldn't remember who was already reminded.
+  if (error) return NextResponse.json({ error: missingColumn(error) ? "Run the database update first" : "Could not load clients" }, { status: 500 });
 
   const due = renewalsDue(data || [], today);
   const result = { today, due: due.length, sent: 0, failed: 0, skipped: 0, emailed: false };

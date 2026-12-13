@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { cleanText } from "@/lib/secure";
@@ -18,6 +19,7 @@ const isPhone = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d).getTime());
 const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
+const NEW_SHOP_COLS = ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by"];
 const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by";
 
 async function uniqueSlug(db, base) {
@@ -63,9 +65,10 @@ export async function GET(req) {
   if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
   const db = supabaseAdmin();
   const usageReq = db.rpc("client_usage").then((r) => r.data || [], () => []);
-  const { data: shops, error } = await db.from("shops").select(COLS).order("created_at", { ascending: false }).limit(1000);
+  const { data: shops, error } = await selectCompat((c) => db.from("shops").select(c).order("created_at", { ascending: false }).limit(1000), COLS, NEW_SHOP_COLS);
   if (error) return fail("Could not load clients", 500);
-  const { data: pays } = await db.from("client_payments").select("id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to").order("paid_on", { ascending: false }).limit(5000);
+  const { data: pays } = await selectCompat((c) => db.from("client_payments").select(c).order("paid_on", { ascending: false }).limit(5000),
+    "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to", ["invoice_seq", "period_from", "period_to"]);
   const emails = await ownerEmails(db);
   const usage = Object.fromEntries((await usageReq).map((u) => [u.shop_id, u]));
   const byShop = {};
@@ -95,11 +98,12 @@ export async function POST(req) {
   }
 
   if (!isUuid(b.shopId)) return fail("Invalid shop");
-  const { data: shop } = await db.from("shops").select(COLS).eq("id", b.shopId).maybeSingle();
+  const { data: shop } = await selectCompat((c) => db.from("shops").select(c).eq("id", b.shopId).maybeSingle(), COLS, NEW_SHOP_COLS);
   if (!shop) return fail("Shop not found", 404);
   const log = (action, details = "") => logActivity(db, actor, { action, type: "client", id: shop.id, name: shop.name, details });
   const update = async (patch, ok = {}, logAs = "", logDetails = "") => {
     const { error } = await db.from("shops").update(patch).eq("id", shop.id);
+    if (error && missingColumn(error)) return fail("Run the latest database update in Supabase (paytoken-update-all-pending.sql) to use this.", 400);
     if (error) return fail(error.message.includes("slug") ? "That short link is taken or not allowed" : "Could not save", 400);
     if (logAs) await log(logAs, logDetails);
     return NextResponse.json({ ok: true, ...ok });
@@ -139,9 +143,8 @@ export async function POST(req) {
       const from = shop.paid_until && shop.paid_until > today ? shop.paid_until : today;
       const to = months ? addMonths(from, months) : null;
       const method = cleanText(b.method || "UPI", 30) || "UPI";
-      const { data: pay, error } = await db.from("client_payments")
-        .insert({ shop_id: shop.id, amount, paid_on: paidOn, method, note: cleanText(b.note, 200), period_from: to ? from : null, period_to: to })
-        .select("id").single();
+      const { data: pay, error } = await writeCompat((row) => db.from("client_payments").insert(row).select("id").single(),
+        { shop_id: shop.id, amount, paid_on: paidOn, method, note: cleanText(b.note, 200), period_from: to ? from : null, period_to: to }, ["period_from", "period_to"]);
       if (error) return fail("Could not save the payment", 500);
       const what = `₹${amount.toLocaleString("en-IN")} by ${method}${to ? `, plan extended to ${niceDate(to)}` : ""}`;
       if (!months) { await log("Recorded payment", what); return NextResponse.json({ ok: true, paymentId: pay?.id }); }

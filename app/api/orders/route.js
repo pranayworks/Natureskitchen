@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { validateLines, priceOrder } from "@/lib/order";
@@ -21,7 +22,8 @@ export async function POST(req) {
   if (!isUuid(shopId) || !lines) return fail("Invalid order", 400, "invalid");
 
   const db = supabaseAdmin();
-  const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash").eq("id", shopId).maybeSingle();
+  const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
+    "id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash", ["allow_cash"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -45,7 +47,7 @@ export async function POST(req) {
 
   // Cash at the counter: a token right away; staff collect the cash before handing over.
   const payCash = body?.pay === "cash";
-  if (payCash && shop.allow_cash === false) return fail("This shop doesn't take cash orders by QR. Please pay by UPI.", 400, "noCash");
+  if (payCash && shop.allow_cash !== true) return fail("This shop doesn't take cash orders by QR. Please pay by UPI.", 400, "noCash");
   const client = clientHash(req);
   if (payCash) {
     // Stops fake cash orders: one phone can have at most 3 cash orders waiting for payment.

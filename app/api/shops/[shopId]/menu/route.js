@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid, indiaToday } from "@/lib/format";
 import { popularItemIds } from "@/lib/order";
@@ -12,11 +13,9 @@ export async function GET(_req, { params }) {
   const { shopId } = await params;
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
-  const { data: shop, error: shopError } = await db
-    .from("shops")
-    .select("id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash")
-    .eq("id", shopId)
-    .maybeSingle();
+  const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
+    "id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash", ["allow_cash"]);
+  if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
   if (!shop) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const { data: items, error } = await db

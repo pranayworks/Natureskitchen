@@ -6,8 +6,9 @@ export const db = { shops: [], menu_items: [], orders: [], token_counters: [], l
 export const authUsers = []; // fake Supabase Auth users: { id, email }
 export const fakeUsers = {}; // token -> user
 export const fakeRpc = {};
+export const missingCols = new Set(); // pretend these columns don't exist yet (database update not run)
 export const fakeStorage = {}; // path -> { bytes, contentType } // name -> (args) => ({ data, error })
-export const resetDb = () => { for (const k of Object.keys(db)) db[k] = []; authUsers.length = 0; };
+export const resetDb = () => { for (const k of Object.keys(db)) db[k] = []; authUsers.length = 0; missingCols.clear(); };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 class Query {
@@ -44,6 +45,9 @@ class Query {
     return out;
   }
   run() {
+    const touched = [this.cols || "", Object.keys(this.row && !Array.isArray(this.row) ? this.row : {}).join(","), Object.keys(this.patch || {}).join(",")].join(",").split(",").map((c) => c.trim());
+    const gone = touched.find((c) => missingCols.has(c));
+    if (gone) return { data: null, error: { code: "42703", message: `column ${gone} does not exist` } };
     if (this.op === "insert" && Array.isArray(this.row)) {
       const rows = this.row;
       const out = [];

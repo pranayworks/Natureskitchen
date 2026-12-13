@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { indiaToday } from "@/lib/dates";
@@ -10,9 +11,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req) {
   if (!(await isPlatformAdmin(req))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const today = indiaToday();
-  const { data, error } = await supabaseAdmin().from("shops")
-    .select("id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, slug, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by")
-    .not("paid_until", "is", null).limit(5000);
+  const { data, error } = await selectCompat((c) => supabaseAdmin().from("shops").select(c).not("paid_until", "is", null).limit(5000),
+    "id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, slug, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by",
+    ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by"]);
   if (error) return NextResponse.json({ error: "Could not load" }, { status: 500 });
   return NextResponse.json({
     today,

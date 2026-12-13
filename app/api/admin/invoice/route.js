@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { selectCompat } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { isUuid } from "@/lib/format";
@@ -13,7 +14,9 @@ export async function GET(req) {
   const id = new URL(req.url).searchParams.get("id");
   if (!isUuid(id)) return NextResponse.json({ error: "Invalid payment" }, { status: 400 });
   const db = supabaseAdmin();
-  const { data: payment } = await db.from("client_payments").select("id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to").eq("id", id).maybeSingle();
+  const { data: payment } = await selectCompat((c) => db.from("client_payments").select(c).eq("id", id).maybeSingle(),
+    "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to", ["invoice_seq", "period_from", "period_to"]);
+  if (payment && payment.invoice_seq == null) return NextResponse.json({ error: "Run the latest database update in Supabase (paytoken-update-all-pending.sql) to make invoices." }, { status: 400 });
   if (!payment) return NextResponse.json({ error: "Payment not found" }, { status: 404 });
   const { data: shop } = await db.from("shops").select("id, name, area, owner_id, owner_phone, plan_name").eq("id", payment.shop_id).maybeSingle();
   if (!shop) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
