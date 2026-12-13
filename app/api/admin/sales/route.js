@@ -18,7 +18,7 @@ export async function GET(req) {
   if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
   const db = supabaseAdmin();
   const { data: prospects, error } = await db.from("prospects").select("*").order("updated_at", { ascending: false }).limit(2000);
-  if (error) return fail("Could not load. Did you run the database update (012_sales_marketing.sql)?", 500);
+  if (error) return fail("This page needs the database update. In Supabase open SQL Editor, paste the whole paytoken-update-all-pending.sql file and press Run, then refresh this page.", 500);
   const since = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
   const { data: visits } = await db.from("prospect_visits").select("id, prospect_id, visited_on, note").gte("visited_on", since).order("visited_on", { ascending: false }).limit(5000);
   const { data: settings } = await db.from("admin_settings").select("key, value");
