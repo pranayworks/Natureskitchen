@@ -1,4 +1,4 @@
--- Natures Kitchen Tea Stall database schema for Supabase (Postgres).
+-- Paytoken database schema for Supabase (Postgres).
 -- Run this once in Supabase: SQL Editor -> New query -> paste -> Run.
 
 create extension if not exists pgcrypto;

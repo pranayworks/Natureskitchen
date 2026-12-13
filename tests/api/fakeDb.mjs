@@ -2,7 +2,8 @@
 // It mirrors the real database rules that matter here (defaults, token counter, PIN).
 import { randomUUID, randomBytes } from "node:crypto";
 
-export const db = { shops: [], menu_items: [], orders: [], token_counters: [] };
+export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [] };
+export const fakeUsers = {}; // token -> user
 export const resetDb = () => { for (const k of Object.keys(db)) db[k].length = 0; };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
@@ -21,8 +22,17 @@ class Query {
   maybeSingle() { this.single1 = "maybe"; return this; }
   single() { this.single1 = "one"; return this; }
   rows() { return db[this.table].filter((r) => this.filters.every((f) => f(r))); }
+  // Returns only the requested columns, like the real database does.
   shape(r) {
-    const out = { ...r };
+    let out = { ...r };
+    if (this.cols && this.cols !== "*") {
+      const plain = this.cols.replace(/\w+\([^)]*\)/g, "").split(",").map((c) => c.trim()).filter(Boolean);
+      out = {};
+      for (const c of plain) {
+        const [alias, col] = c.includes(":") ? c.split(":") : [c, c];
+        out[alias] = r[col];
+      }
+    }
     if (this.cols?.includes("shops(")) out.shops = db.shops.find((s) => s.id === r.shop_id) || null;
     return out;
   }
@@ -65,6 +75,7 @@ function markOrderPaid({ p_order_id, p_mode, p_ref }) {
 export function supabaseAdmin() {
   return {
     from: (t) => new Query(t),
+    auth: { getUser: async (token) => (fakeUsers[token] ? { data: { user: fakeUsers[token] }, error: null } : { data: { user: null }, error: { message: "bad token" } }) },
     rpc: async (name, args) => (name === "mark_order_paid" ? markOrderPaid(args) : { data: null, error: { message: "unknown rpc" } }),
   };
 }

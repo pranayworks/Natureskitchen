@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Natures Kitchen Tea Stall",
-  description: "Scan, order, pay and collect with a token. QR ordering for tea and coffee shops.",
+  title: "Paytoken · Pay first. Collect with a token. No more khata.",
+  description: "QR ordering for tea stalls, tiffin centres and small food shops. Customers scan, pay by UPI and get a token. No khata, no rush-hour chaos.",
 };
 
 export const viewport = { width: "device-width", initialScale: 1 };

@@ -1,4 +1,4 @@
-# Natures Kitchen Tea Stall
+# Paytoken
 
 QR ordering for tea, coffee and beverage shops, built to stop "khata" (credit) losses.
 

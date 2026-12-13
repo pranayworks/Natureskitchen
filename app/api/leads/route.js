@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { clientHash, cleanText } from "@/lib/secure";
+import { isPlatformAdmin } from "@/lib/admin";
+
+export const dynamic = "force-dynamic";
+
+const SHOP_TYPES = ["Tea / coffee stall", "Tiffin centre", "Juice / beverages", "Fast food", "Bakery / sweets", "Restaurant", "Other"];
+const STATUSES = ["new", "contacted", "demo_done", "won", "lost"];
+const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+
+// "Book a free demo" form on the sales website.
+export async function POST(req) {
+  const body = await req.json().catch(() => null);
+  if (!body) return fail("Invalid form");
+  if (body.website) return NextResponse.json({ ok: true }); // honeypot field: bots fill it, people never see it
+
+  const lead = {
+    name: cleanText(body.name, 80),
+    phone: typeof body.phone === "string" ? body.phone.replace(/\D/g, "").slice(-10) : "",
+    shop_name: cleanText(body.shopName, 100),
+    shop_type: SHOP_TYPES.includes(body.shopType) ? body.shopType : "Other",
+    area: cleanText(body.area, 100),
+    message: cleanText(body.message, 500),
+  };
+  if (lead.name.length < 2) return fail("Please enter your name.");
+  if (!/^[6-9]\d{9}$/.test(lead.phone)) return fail("Please enter a valid 10-digit mobile number.");
+  if (lead.shop_name.length < 2) return fail("Please enter your shop name.");
+
+  const db = supabaseAdmin();
+  const client = clientHash(req);
+  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { count } = await db.from("leads").select("id", { count: "exact", head: true }).eq("client_hash", client).gte("created_at", since);
+  if ((count || 0) >= 5) return fail("We already have your request. We'll call you soon!", 429);
+
+  const { error } = await db.from("leads").insert({ ...lead, client_hash: client });
+  if (error) return fail("Could not send. Please try again or WhatsApp us.", 500);
+  return NextResponse.json({ ok: true });
+}
+
+// Leads list and status updates: only for platform admins (PLATFORM_ADMIN_EMAILS).
+export async function GET(req) {
+  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const { data, error } = await supabaseAdmin()
+    .from("leads")
+    .select("id, name, phone, shop_name, shop_type, area, message, status, created_at")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) return fail("Could not load leads", 500);
+  return NextResponse.json({ leads: data });
+}
+
+export async function PATCH(req) {
+  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const body = await req.json().catch(() => null);
+  if (typeof body?.id !== "string" || !STATUSES.includes(body?.status)) return fail("Invalid update");
+  const { error } = await supabaseAdmin().from("leads").update({ status: body.status }).eq("id", body.id);
+  if (error) return fail("Could not update", 500);
+  return NextResponse.json({ ok: true });
+}

@@ -28,7 +28,7 @@ export default function Login() {
 
   return (
     <main className="wrap" style={{ maxWidth: 420, padding: "48px 16px" }}>
-      <h1 style={{ fontSize: 30, marginBottom: 6 }}>☕ Natures Kitchen Tea Stall</h1>
+      <h1 style={{ fontSize: 30, marginBottom: 6 }}>🎟️ Paytoken</h1>
       <p className="muted">Shop owner {mode === "signin" ? "sign in" : "sign up"}</p>
       <form onSubmit={submit} className="card" style={{ display: "grid", gap: 12 }}>
         <label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: "100%" }} autoComplete="email" /></label>

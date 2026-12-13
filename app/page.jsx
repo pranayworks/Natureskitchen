@@ -1,33 +1,50 @@
 import Link from "next/link";
+import Hero from "@/components/marketing/Hero";
+import Versus from "@/components/marketing/Versus";
+import LossCalculator from "@/components/marketing/LossCalculator";
+import Features from "@/components/marketing/Features";
+import Faq from "@/components/marketing/Faq";
+import DemoForm from "@/components/marketing/DemoForm";
 
-const steps = [
-  ["Scan", "Customer scans the QR outside the shop. The menu opens in the browser, no app needed."],
-  ["Pay", "They pay by UPI before the order is placed. No payment, no khata."],
-  ["Token", "A token number appears on their phone as soon as the payment is confirmed."],
-  ["Hand over", "Staff type the token on the KOT screen. If it matches a paid order, they hand it over."],
-];
+export const metadata = {
+  title: "Paytoken · Pay first. Collect with a token. No more khata.",
+  description:
+    "QR ordering for tea stalls, tiffin centres and street food shops. Customers scan, pay by UPI and get a token. Stop khata losses and rush-hour chaos.",
+};
 
+// Paytoken sales website.
 export default function Home() {
   return (
-    <main>
-      <section className="band">
-        <div className="wrap" style={{ padding: "56px 16px" }}>
-          <div style={{ fontWeight: 800, fontSize: 22, marginBottom: 20 }}>☕ Natures Kitchen Tea Stall</div>
-          <h1 style={{ fontSize: "clamp(32px, 6vw, 52px)", maxWidth: 700 }}>Pay first. Collect with a token. No more khata.</h1>
-          <p style={{ fontSize: 18, maxWidth: 560, opacity: 0.9 }}>
-            QR ordering for tea, coffee and beverage shops. Customers order and pay on their phone, and the counter sees every paid order by token.
-          </p>
-          <Link href="/dashboard" className="btn btn-tur" style={{ marginTop: 16, fontSize: 17 }}>Open shop dashboard</Link>
-        </div>
-      </section>
-      <section className="wrap grid" style={{ padding: "40px 16px" }}>
-        {steps.map(([title, text], i) => (
-          <div key={title} className="card">
-            <h3 style={{ fontSize: 20 }}>{i + 1}. {title}</h3>
-            <p className="muted">{text}</p>
+    <>
+      <header className="mk-nav">
+        <div className="wrap">
+          <Link href="/" className="mk-logo">Pay<span>token</span></Link>
+          <nav aria-label="Sections">
+            <a href="#why">Why</a>
+            <a href="#calculator">Khata calculator</a>
+            <a href="#how">How it works</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <div className="row" style={{ gap: 8 }}>
+            <Link href="/dashboard" className="btn" style={{ minHeight: 40, color: "#fff" }}>Shop login</Link>
+            <a href="#demo" className="btn btn-tur" style={{ minHeight: 40 }}>Free demo</a>
           </div>
-        ))}
-      </section>
-    </main>
+        </div>
+      </header>
+      <main>
+        <Hero />
+        <Versus />
+        <LossCalculator />
+        <Features />
+        <Faq />
+        <DemoForm />
+      </main>
+      <footer className="mk-foot">
+        <div className="wrap row" style={{ justifyContent: "space-between" }}>
+          <span><strong>Paytoken</strong> · Pay first. Collect with a token.</span>
+          <span>© {new Date().getFullYear()} Paytoken</span>
+        </div>
+      </footer>
+    </>
   );
 }
