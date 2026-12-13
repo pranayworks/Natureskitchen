@@ -1,7 +1,7 @@
 import { rupees } from "@/lib/format";
 
 const icon = (item) => {
-  const s = `${item.category} ${item.name}`.toLowerCase();
+  const s = `${item.enCat ?? item.category} ${item.en ?? item.name}`.toLowerCase(); // English names decide the icon
   if (s.includes("coffee")) return "☕";
   if (s.includes("tea") || s.includes("chai")) return "🍵";
   if (s.includes("milk") || s.includes("juice") || s.includes("water") || s.includes("beverage")) return "🥤";

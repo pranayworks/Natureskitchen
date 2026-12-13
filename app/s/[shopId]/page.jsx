@@ -36,7 +36,7 @@ export default function CustomerMenu({ params }) {
   }, [shopId]);
 
   // Item names and categories in the customer's language (display only; orders keep the shop's names).
-  const items = useMemo(() => (data?.items || []).map((i) => ({ ...i, en: i.name, name: tr(i.name), category: tr(i.category) })), [data, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const items = useMemo(() => (data?.items || []).map((i) => ({ ...i, en: i.name, enCat: i.category, name: tr(i.name), category: tr(i.category) })), [data, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data?.shop?.name) document.title = `${data.shop.name} · Order & pay`; }, [data]);
   useEffect(() => { setCat("All"); }, [lang]); // category names change with the language
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
@@ -80,7 +80,7 @@ export default function CustomerMenu({ params }) {
       return next;
     });
 
-  const onAdd = (item) => (hasOptions(item.category, item.name) ? setCustomizing(item) : addLine(item.id, [], 1));
+  const onAdd = (item) => (hasOptions(item.enCat, item.en) ? setCustomizing(item) : addLine(item.id, [], 1));
   // Remove one of this item: the most recently added line (drinks can have several, e.g. "Less sugar" and plain).
   const onMinus = (item) => {
     const keys = Object.keys(cart).filter((k) => cart[k].itemId === item.id);
@@ -122,8 +122,8 @@ export default function CustomerMenu({ params }) {
   const chosen = byId.get(shop.upsell_item_id);
   const upsellItem = orderable(chosen)
     ? chosen
-    : items.filter((i) => orderable(i) && !hasOptions(i.category, i.name)).sort((a, b) => a.price - b.price)[0] || null;
-  const shareUrl = whatsappMenuLink(shop, items, `${(process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")}/s/${shopId}`);
+    : items.filter((i) => orderable(i) && !hasOptions(i.enCat, i.en)).sort((a, b) => a.price - b.price)[0] || null;
+  const shareUrl = whatsappMenuLink(shop, items, t.shareLine, `${(process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")}/s/${shopId}`);
 
   return (
     <main style={{ paddingBottom: 110 }}>
