@@ -172,3 +172,13 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .eta { background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-weight: 800; font-size: 20px; }
 .eta-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 8px; }
 .eta-bar span { display: block; height: 100%; background: var(--ok); border-radius: 4px; transition: width .6s ease; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mk-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.mk-table { width: 100%; border-collapse: collapse; min-width: 560px; }
+.mk-table th, .mk-table td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: center; }
+.mk-table tbody th { text-align: left; font-weight: 600; }
+.mk-table thead th { font-size: 15px; background: var(--soft); }
+.mk-table tr:last-child th, .mk-table tr:last-child td { border-bottom: 0; }
+.mk-table .us { background: color-mix(in srgb, var(--ok) 10%, transparent); font-weight: 800; }
+.mk-table thead .us { background: var(--ok); color: #fff; }
+.mk-table td { font-size: 18px; }

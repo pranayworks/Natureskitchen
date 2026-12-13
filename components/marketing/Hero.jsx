@@ -26,6 +26,7 @@ export default function Hero() {
           <div className="steps" style={{ marginTop: 14 }}>
             <div className="on">Paid</div><div className="on">Preparing</div><div>Ready</div><div>Collected</div>
           </div>
+          <div className="eta" style={{ fontSize: 17, marginTop: 8 }}>⏱️ Ready in about 3 min</div>
           <div style={{ fontWeight: 700, margin: "8px 0" }}>2 orders ahead of you</div>
           <div className="live" style={{ marginTop: 0 }}><span className="live-dot" /><strong>LIVE</strong><span>2 × Ginger tea · ₹30 paid</span></div>
         </div>

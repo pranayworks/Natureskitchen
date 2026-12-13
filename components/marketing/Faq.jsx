@@ -8,6 +8,8 @@ const faqs = [
   ["What do I need at the shop?", "Internet, and one phone or tablet at the counter for the KOT screen. A 58mm Bluetooth thermal printer is optional."],
   ["Can I change prices and items myself?", "Yes. Edit names and prices, mark items out of stock, or pause QR orders from your phone at any time."],
   ["What about cigarettes?", "Payment gateways don't allow tobacco, so they show on the menu as \"Buy at counter\"."],
+  ["How is this different from a UPI QR sticker?", "A sticker takes money, but you still have to check every payment, people can show fake screenshots, and \"I'll pay tomorrow\" still happens. With Paytoken the order reaches you only after the payment is confirmed, and every order has a token."],
+  ["How long will customers wait?", "Their phone shows a live wait time, like \"Ready in about 3 min\", based on how fast your shop is serving right now, and buzzes when it's ready."],
   ["How much does it cost?", "We keep it affordable for small shops. After a free demo at your shop, we'll suggest a plan that fits your daily orders."],
 ];
 

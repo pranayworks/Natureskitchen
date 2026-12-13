@@ -16,6 +16,7 @@ export default function SiteFooter() {
           <strong>Product</strong>
           <Link href="/#how">How it works</Link>
           <Link href="/#features">Features</Link>
+          <Link href="/#different">Why Paytoken</Link>
           <Link href="/#live-demo">Live demo</Link>
           <Link href="/#calculator">Khata calculator</Link>
           <Link href="/#pricing">Pricing</Link>

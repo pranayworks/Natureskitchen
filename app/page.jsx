@@ -5,6 +5,7 @@ import ShopTypePicker from "@/components/marketing/ShopTypePicker";
 import LiveDemo from "@/components/marketing/LiveDemo";
 import LossCalculator from "@/components/marketing/LossCalculator";
 import Features from "@/components/marketing/Features";
+import Different from "@/components/marketing/Different";
 import Proof from "@/components/marketing/Proof";
 import Trust from "@/components/marketing/Trust";
 import Pricing from "@/components/marketing/Pricing";
@@ -37,6 +38,7 @@ export default async function Home() {
             <a href="#live-demo">Live demo</a>
             <a href="#calculator">Khata calculator</a>
             <a href="#features">Features</a>
+            <a href="#different">Why us</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
           </nav>
@@ -53,6 +55,7 @@ export default async function Home() {
         <LiveDemo />
         <LossCalculator />
         <Features />
+        <Different />
         <Proof stats={stats} testimonials={testimonials} shops={shops} />
         <Trust />
         <Pricing />
