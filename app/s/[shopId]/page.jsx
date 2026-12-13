@@ -77,7 +77,11 @@ export default function CustomerMenu({ params }) {
     });
 
   const onAdd = (item) => (hasOptions(item.category, item.name) ? setCustomizing(item) : addLine(item.id, [], 1));
-  const onMinus = (item) => changeLine(lineKey(item.id, []), -1);
+  // Remove one of this item: the most recently added line (drinks can have several, e.g. "Less sugar" and plain).
+  const onMinus = (item) => {
+    const keys = Object.keys(cart).filter((k) => cart[k].itemId === item.id);
+    if (keys.length) changeLine(keys[keys.length - 1], -1);
+  };
 
   const reorder = () => {
     const next = {};
