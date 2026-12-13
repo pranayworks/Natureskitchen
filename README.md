@@ -65,22 +65,21 @@ Open http://localhost:3000, click **Open shop dashboard**, create an account, ad
 
 **Printer:** a 58mm Bluetooth thermal printer works with an Android phone. Install a print-service app such as RawBT, pair the printer, then tap **Print** on a ticket in the KOT screen. The slip is sized for 58mm paper.
 
-### 5. Switch on real PhonePe payments
+### 5. Switch on real payments (Cashfree)
 
-The shop's plain PhonePe Business QR can't tell the app that an order was paid. For that, the shop needs **PhonePe Payment Gateway** (sign up from the PhonePe Business dashboard).
+Cashfree confirms each payment automatically, so the token only appears after the money has arrived.
 
-1. Ask PhonePe whether tobacco is allowed. If not, keep cigarettes as "Counter only".
-2. From the PhonePe dashboard, get the **sandbox (test) credentials**: Client ID, Client Secret, Client Version.
-3. Add them to Vercel: `PHONEPE_ENV=sandbox`, `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, `PHONEPE_CLIENT_VERSION`.
-4. In the PhonePe dashboard, add a webhook:
-   - URL: `https://YOUR-SITE/api/phonepe/webhook`
-   - Choose a username and password, and put the same values in `PHONEPE_WEBHOOK_USERNAME` and `PHONEPE_WEBHOOK_PASSWORD`.
-   - Events: order completed and order failed.
-5. In Supabase **Table Editor → shops**, change the shop's `payment_mode` from `test` to `phonepe`. (Owners can't change this from the dashboard on purpose.)
-6. Place a test order. You should land on PhonePe's sandbox page, and after paying, come back to the token page.
-7. When PhonePe approves the account for live payments, change `PHONEPE_ENV` to `production`, put in the production credentials, and redeploy.
+1. Sign up at https://merchant.cashfree.com and complete KYC. Describe the business as a tea and beverage stall, with `https://natureskitchen.vercel.app` as the website. Keep cigarettes as "Counter only": payment gateways generally don't allow tobacco.
+2. In the Cashfree dashboard, switch to **Test mode** and open **Developers → API Keys**. Copy the **App ID** and **Secret Key**.
+3. In Vercel → Settings → Environment Variables, add `CASHFREE_ENV=sandbox`, `CASHFREE_CLIENT_ID` (the App ID) and `CASHFREE_CLIENT_SECRET` (the Secret Key). Redeploy.
+4. In Cashfree → **Developers → Webhooks**, add `https://natureskitchen.vercel.app/api/cashfree/webhook` for payment events. (Orders also send this address automatically.)
+5. In Supabase **Table Editor → shops**, change the shop's `payment_mode` from `test` to `cashfree`.
+6. Place a test order. The cart asks for a mobile number (Cashfree requires one), then opens Cashfree's test payment page. After paying with Cashfree's test UPI or card details, you come back to the token page.
+7. When Cashfree approves the account for live payments, switch the dashboard to **Production**, copy the production keys, set `CASHFREE_ENV=production` with the new keys in Vercel, and redeploy.
 
-**How payment is checked:** the token is only given after the server asks PhonePe for the order status and gets `COMPLETED` with the exact amount. A customer coming back from PhonePe or a webhook alone never creates a token. Prices always come from the database, never from the customer's phone.
+**How payment is checked:** the token is only given after the server asks Cashfree for the order and gets `PAID` with the exact amount. The webhook is checked with Cashfree's signature (HMAC-SHA256 of the timestamp and body, using the Secret Key), and even then the server re-checks the order with Cashfree. Prices always come from the database, never from the customer's phone.
+
+PhonePe Payment Gateway is also supported (`payment_mode = phonepe`, with the `PHONEPE_*` variables in `.env.example`).
 
 ---
 
@@ -97,10 +96,12 @@ app/
   api/orders                     create order, start payment
   api/orders/[orderId]           order status (+ PhonePe check)
   api/orders/[orderId]/test-pay  test mode only
+  api/cashfree/webhook           Cashfree callback (signature checked)
   api/phonepe/webhook            PhonePe callback
 components/                      UI pieces
 lib/
   order.js                       cart validation and pricing
+  cashfree.js                    Cashfree orders, status, webhook signature
   phonepe.js                     PhonePe Standard Checkout v2
   payments.js                    confirm payment, give token
 supabase/schema.sql              tables, security rules, token and hand-over functions

@@ -49,7 +49,7 @@ export default function MenuEditor({ shop, onShopChange }) {
           Taking QR orders
         </label>
         <span className="muted" style={{ fontSize: 14 }}>
-          Payments: {shop.payment_mode === "test" ? "test mode (no real money)" : "live PhonePe"}
+          Payments: {shop.payment_mode === "test" ? "test mode (no real money)" : shop.payment_mode === "cashfree" ? "live Cashfree" : "live PhonePe"}
         </span>
       </div>
       <div>

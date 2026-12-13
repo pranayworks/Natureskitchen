@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
-import { confirmPhonePe } from "@/lib/payments";
+import { confirmPayment } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -20,15 +20,15 @@ export async function GET(req, { params }) {
   if (!order || order.access_code !== code) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   let { token, status } = order;
-  if (status === "awaiting_payment" && order.payment_mode === "phonepe") {
+  if (status === "awaiting_payment" && (order.payment_mode === "phonepe" || order.payment_mode === "cashfree")) {
     try {
-      const t = await confirmPhonePe(order);
+      const t = await confirmPayment(order);
       if (t) {
         token = t;
         status = "paid";
       }
     } catch {
-      // PhonePe unreachable or amount mismatch: keep waiting; the webhook may still confirm it.
+      // Gateway unreachable or amount mismatch: keep waiting; the webhook may still confirm it.
     }
   }
 

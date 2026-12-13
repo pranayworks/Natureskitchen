@@ -3,10 +3,12 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { validateLines, priceOrder } from "@/lib/order";
 import { createPayment, phonepeConfigured } from "@/lib/phonepe";
+import { createCashfreeOrder, cashfreeConfigured } from "@/lib/cashfree";
 
 export const dynamic = "force-dynamic";
 
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+const isMobile = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 
 // Customer places an order. The server sets the prices from the database.
 export async function POST(req) {
@@ -25,23 +27,35 @@ export async function POST(req) {
   const { items, amount } = priceOrder(lines, menu || []);
   if (!items.length || amount <= 0) return fail("None of these items can be ordered online.");
 
-  if (shop.payment_mode === "phonepe" && !phonepeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503);
+  const mode = shop.payment_mode;
+  if (mode === "phonepe" && !phonepeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503);
+  if (mode === "cashfree" && !cashfreeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503);
+  if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.");
 
   const { data: order, error } = await db
     .from("orders")
-    .insert({ shop_id: shopId, items, amount, payment_mode: shop.payment_mode })
+    .insert({ shop_id: shopId, items, amount, payment_mode: mode })
     .select("id, access_code")
     .single();
   if (error) return fail("Could not create the order", 500);
 
-  if (shop.payment_mode === "test") {
+  if (mode === "test") {
     return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "test", amount, items });
   }
 
   const site = process.env.NEXT_PUBLIC_SITE_URL;
-  const redirectUrl = `${site}/s/${shopId}/o/${order.id}?c=${order.access_code}`;
+  const returnUrl = `${site}/s/${shopId}/o/${order.id}?c=${order.access_code}`;
   try {
-    const pay = await createPayment({ orderId: order.id, amountRupees: amount, redirectUrl });
+    if (mode === "cashfree") {
+      const cf = await createCashfreeOrder({
+        orderId: order.id, amountRupees: amount, phone: body.phone, returnUrl, notifyUrl: `${site}/api/cashfree/webhook`,
+      });
+      return NextResponse.json({
+        orderId: order.id, code: order.access_code, mode: "cashfree",
+        paymentSessionId: cf.paymentSessionId, cashfreeEnv: process.env.CASHFREE_ENV === "production" ? "production" : "sandbox",
+      });
+    }
+    const pay = await createPayment({ orderId: order.id, amountRupees: amount, redirectUrl: returnUrl });
     return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "phonepe", redirectUrl: pay.redirectUrl });
   } catch {
     await db.from("orders").update({ status: "cancelled" }).eq("id", order.id);

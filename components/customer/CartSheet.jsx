@@ -1,36 +1,48 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sheet from "@/components/customer/Sheet";
 import { rupees } from "@/lib/format";
+
+const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
 // Cart preview: change quantities, remove items, then pay.
 export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose, onPaid }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [phone, setPhone] = useState("");
+  const needsPhone = shop.payment_mode === "cashfree";
   const total = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
 
+  useEffect(() => {
+    try { setPhone(localStorage.getItem("nk_phone") || ""); } catch {}
+  }, []);
+
   const pay = async () => {
+    if (needsPhone && !isMobile(phone)) return setError(t.phoneBad);
     setBusy(true);
     setError("");
     try {
+      if (needsPhone) try { localStorage.setItem("nk_phone", phone); } catch {}
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shopId: shop.id, lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes })) }),
+        body: JSON.stringify({
+          shopId: shop.id,
+          phone: needsPhone ? phone : undefined,
+          lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes })),
+        }),
       });
       const order = await res.json();
       if (!res.ok) throw new Error(order.error || "Could not place the order");
-      if (order.mode === "phonepe") {
-        onPaid(order, { redirect: order.redirectUrl });
-        return;
-      }
+      if (order.mode === "phonepe") return await onPaid(order, { redirect: order.redirectUrl });
+      if (order.mode === "cashfree") return await onPaid(order, { cashfree: { paymentSessionId: order.paymentSessionId, env: order.cashfreeEnv } });
       const r = await fetch(`/api/orders/${order.orderId}/test-pay`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: order.code }),
       });
       if (!r.ok) throw new Error((await r.json()).error || "Payment failed");
-      onPaid(order, {});
+      await onPaid(order, {});
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -66,6 +78,14 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 20, margin: "14px 0 6px" }}>
         <span>{t.total}</span><span>{rupees(total)}</span>
       </div>
+      {needsPhone && (
+        <label style={{ display: "block", margin: "6px 0 12px", fontSize: 14, fontWeight: 600 }}>
+          {t.phone}
+          <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} disabled={busy}
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="9876543210"
+            style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />
+        </label>
+      )}
       <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{shop.payment_mode === "test" ? t.testPay : t.tokenNote}</p>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">

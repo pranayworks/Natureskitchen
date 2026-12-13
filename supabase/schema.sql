@@ -208,3 +208,9 @@ begin
 end $$;
 revoke all on function public.mark_ready(uuid, integer) from public, anon;
 grant execute on function public.mark_ready(uuid, integer) to authenticated;
+
+-- ---------- Cashfree as a payment option ----------
+alter table public.shops drop constraint if exists shops_payment_mode_check;
+alter table public.shops add constraint shops_payment_mode_check check (payment_mode in ('test', 'phonepe', 'cashfree'));
+alter table public.orders drop constraint if exists orders_payment_mode_check;
+alter table public.orders add constraint orders_payment_mode_check check (payment_mode in ('test', 'phonepe', 'cashfree'));

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyWebhookAuth } from "@/lib/phonepe";
-import { confirmPhonePe } from "@/lib/payments";
+import { confirmPayment } from "@/lib/payments";
 import { isUuid } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function POST(req) {
   if (!order || order.payment_mode !== "phonepe") return NextResponse.json({ ok: true });
 
   try {
-    await confirmPhonePe(order);
+    await confirmPayment(order);
   } catch {
     return NextResponse.json({ error: "Could not confirm" }, { status: 500 }); // PhonePe retries
   }

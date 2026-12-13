@@ -36,7 +36,7 @@ export default function Dashboard() {
           {shops.map((s) => (
             <Link key={s.id} href={`/dashboard/${s.id}/kot`} className="card" style={{ textDecoration: "none" }}>
               <div style={{ fontWeight: 800, fontSize: 19 }}>{s.name}</div>
-              <div className="muted" style={{ fontSize: 14 }}>{s.area || "—"} · {s.payment_mode === "test" ? "Test payments" : "Live PhonePe payments"}</div>
+              <div className="muted" style={{ fontSize: 14 }}>{s.area || "—"} · {s.payment_mode === "test" ? "Test payments" : s.payment_mode === "cashfree" ? "Live Cashfree payments" : "Live PhonePe payments"}</div>
             </Link>
           ))}
         </div>

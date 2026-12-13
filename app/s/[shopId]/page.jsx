@@ -9,6 +9,7 @@ import CartBar from "@/components/customer/CartBar";
 import CartSheet from "@/components/customer/CartSheet";
 import CustomizeSheet from "@/components/customer/CustomizeSheet";
 import UsualBanner from "@/components/customer/UsualBanner";
+import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 
 const usualKey = (shopId) => `nk_usual_${shopId}`;
 
@@ -83,10 +84,16 @@ export default function CustomerMenu({ params }) {
     setCartOpen(true);
   };
 
-  const onPaid = (order, { redirect }) => {
+  const onPaid = async (order, { redirect, cashfree }) => {
     try {
       localStorage.setItem(usualKey(shopId), JSON.stringify(lines.map((l) => ({ itemId: l.item.id, notes: l.notes, qty: l.qty }))));
     } catch {}
+    if (cashfree) {
+      // Cashfree checkout opens in this tab; afterwards Cashfree returns the customer to the token page.
+      const result = await openCashfreeCheckout(cashfree);
+      if (result?.error) throw new Error(result.error.message || "Payment was not completed");
+      return;
+    }
     if (redirect) window.location.href = redirect; // PhonePe checkout, then back to the token page
     else router.push(`/s/${shopId}/o/${order.orderId}?c=${order.code}`);
   };
