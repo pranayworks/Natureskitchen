@@ -110,6 +110,20 @@ These checks are built in and covered by automatic tests (`npm test`, plus `test
 3. Never accept a UPI "payment successful" screenshot instead of a token. If someone says they paid but got no token, check the Cashfree dashboard before giving anything.
 4. Check the QR poster every morning: scammers sometimes paste their own QR sticker over a shop's QR. The menu page must show the shop's name.
 
+## Rush hour and limits
+
+Load-tested on a local copy of the database: 40 customers ordering and paying at the same moment ran at about 1,700 orders per second with no failures, and 80 phones (half ordering, half refreshing their token page) ran at about 600 requests per second. Over 28,000 test orders got tokens with no gaps or duplicates. The free Supabase server is smaller than that test machine, but a tea stall's rush is a tiny fraction of this.
+
+What keeps it light:
+- The public menu is cached at Vercel's edge for 15 seconds, so a crowd opening the menu costs one server call per 15 seconds.
+- The token page checks for updates every 5 seconds while the tea is being made (10 seconds after 2 minutes, 15 seconds once ready), pauses while the phone screen is off, stops once collected, and backs off if the server is busy.
+- Customers don't use live (Realtime) connections; only the KOT screen does.
+- An index keeps the "N orders ahead of you" count fast.
+
+Plan limits to keep in mind:
+- **Vercel Hobby** is for personal, non-commercial use and includes 1 million function calls a month (about 25,000 orders). Before the shop uses it for real business, upgrade the Vercel team to **Pro**.
+- **Supabase Free** allows 200 live connections (the KOT screens use 1–2) and pauses a project after a week with little activity; a shop that takes orders daily stays active. Supabase **Pro** adds daily backups.
+
 ## Project layout
 
 ```

@@ -35,17 +35,27 @@ function TokenView({ orderId }) {
     let stop = false;
     let timer;
     let tries = 0;
+    // Polling is gentle on the server: it slows down the longer the customer waits,
+    // pauses while the phone screen is off or the tab is hidden, and stops once collected.
     const load = async () => {
-      const r = await fetch(`/api/orders/${orderId}?c=${encodeURIComponent(code)}`, { cache: "no-store" });
+      if (document.hidden) { timer = null; return; } // resumes on visibilitychange
+      let r;
+      try { r = await fetch(`/api/orders/${orderId}?c=${encodeURIComponent(code)}`, { cache: "no-store" }); }
+      catch { if (!stop) timer = setTimeout(load, 10000); return; } // network blip: try again later
       if (stop) return;
-      if (!r.ok) return setError(true);
+      if (r.status === 404) return setError(true);
+      if (!r.ok) { timer = setTimeout(load, 10000); return; } // server busy: back off
       const data = await r.json();
       setO(data);
-      if (data.status === "awaiting_payment" && tries++ < 60) timer = setTimeout(load, 3000);
-      else if (data.status === "paid") timer = setTimeout(load, data.ready ? 15000 : 5000);
+      tries++;
+      if (data.status === "awaiting_payment" && tries < 60) timer = setTimeout(load, 3000);
+      else if (data.status === "paid") timer = setTimeout(load, data.ready ? 15000 : tries < 24 ? 5000 : 10000);
+      else timer = null;
     };
+    const onVisible = () => { if (!document.hidden && !timer && !stop) load(); };
+    document.addEventListener("visibilitychange", onVisible);
     load();
-    return () => { stop = true; clearTimeout(timer); };
+    return () => { stop = true; clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [orderId, code]);
 
   useEffect(() => {

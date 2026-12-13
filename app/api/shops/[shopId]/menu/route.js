@@ -34,5 +34,10 @@ export async function GET(_req, { params }) {
     .eq("day", indiaToday())
     .in("status", ["paid", "handed_over"])
     .limit(500);
-  return NextResponse.json({ shop, items, popular: popularItemIds(today || []) });
+  // Cached at Vercel's edge for 15 s: in a rush, hundreds of phones opening the menu
+  // cost one server call per 15 s instead of one each. Menu edits show within ~15 s.
+  return NextResponse.json(
+    { shop, items, popular: popularItemIds(today || []) },
+    { headers: { "Cache-Control": "public, max-age=0, s-maxage=15, stale-while-revalidate=60" } },
+  );
 }
