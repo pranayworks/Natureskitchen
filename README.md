@@ -103,6 +103,8 @@ These checks are built in and covered by automatic tests (`npm test`, plus `test
 | Spam feedback | Only paid orders can be rated, once, with the order's secret; notes are cleaned and capped at 200 characters. |
 | Staff or other owners meddling | Shop owners can't mark orders paid, change amounts, or switch on live payments themselves; other shops' owners can't see your orders, menu or sales. |
 
+**Start of every shift:** open the KOT screen and tap **🔔 Turn on order sound** (browsers only allow sound after a tap). Keep the phone's media volume up and the phone on charge; the screen stays on while the KOT is open. Each new paid order rings every 5 seconds and flashes a banner until someone taps **Seen**.
+
 **Rules for counter staff**
 
 1. Type the customer's token on the KOT screen and hand over only when it says **Matched**.

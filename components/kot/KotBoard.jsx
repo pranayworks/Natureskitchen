@@ -5,10 +5,11 @@ import { indiaToday, rupees } from "@/lib/format";
 import TokenMatch from "@/components/kot/TokenMatch";
 import KotTicket from "@/components/kot/KotTicket";
 import KotSlip from "@/components/kot/KotSlip";
+import NewOrderAlert from "@/components/kot/NewOrderAlert";
 
 export default function KotBoard({ shop }) {
   const [orders, setOrders] = useState([]);
-  const [notice, setNotice] = useState("");
+  const [unseen, setUnseen] = useState([]); // new paid tokens staff haven't acknowledged
   const [printing, setPrinting] = useState(null);
   const seen = useRef(null);
 
@@ -21,12 +22,11 @@ export default function KotBoard({ shop }) {
       .in("status", ["paid", "handed_over"])
       .order("token");
     const list = data || [];
+    // Orders already on screen when the KOT opens don't ring; only ones that arrive after.
     const fresh = seen.current ? list.filter((o) => o.status === "paid" && !seen.current.has(o.id)) : [];
-    if (fresh.length) {
-      setNotice(`New paid order: token ${fresh.map((o) => "#" + o.token).join(", ")}`);
-      beep();
-    }
     seen.current = new Set(list.map((o) => o.id));
+    const stillPaid = new Set(list.filter((o) => o.status === "paid").map((o) => o.token));
+    setUnseen((u) => [...u.filter((t) => stillPaid.has(t)), ...fresh.map((o) => o.token)]);
     setOrders(list);
   }, [shop.id]);
 
@@ -53,8 +53,8 @@ export default function KotBoard({ shop }) {
   return (
     <>
       <div className="no-print">
+        <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
         <TokenMatch shopId={shop.id} onDone={load} />
-        {notice && <p className="okmsg" role="status">{notice}</p>}
         <div className="row" style={{ gap: 32, margin: "8px 0 18px" }}>
           {stats.map(([label, value]) => (
             <div key={label}><div style={{ fontSize: 30, fontWeight: 800 }}>{value}</div><div className="muted" style={{ fontSize: 14 }}>{label}</div></div>
@@ -77,15 +77,3 @@ export default function KotBoard({ shop }) {
   );
 }
 
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    osc.frequency.value = 880;
-    osc.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.25);
-  } catch {
-    // Browsers block sound until the page has been tapped once.
-  }
-}
