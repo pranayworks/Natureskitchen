@@ -38,7 +38,7 @@ export default function LossCalculator() {
             <div className="big">{rupees(monthly)}</div>
             <div>every month, or <strong>{rupees(monthly * 12)}</strong> a year, in khata that never comes back.</div>
             <div style={{ opacity: 0.85, fontSize: 14, marginTop: 8 }}>
-              Plus about {rupees(pending)} a month sitting in khata that you have to chase. With pay-first tokens, that money is in your bank the moment the order is placed.
+              Plus about {rupees(pending)} a month sitting in khata that you have to chase. With pay-first tokens, every order is paid before you make it.
             </div>
             <a href="#demo" className="btn btn-tur" style={{ marginTop: 12, justifySelf: "start" }}>Stop the loss · Book a demo</a>
           </div>
