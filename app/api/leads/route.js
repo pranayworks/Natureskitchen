@@ -2,12 +2,22 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { clientHash, cleanText } from "@/lib/secure";
 import { isPlatformAdmin } from "@/lib/admin";
+import { sendLeadEmail } from "@/lib/leadEmail";
 
 export const dynamic = "force-dynamic";
 
 const SHOP_TYPES = ["Tea / coffee stall", "Tiffin centre", "Juice / beverages", "Fast food", "Bakery / sweets", "Restaurant", "Other"];
 const STATUSES = ["new", "contacted", "demo_done", "won", "lost"];
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+
+// "2026-12-14T16:30" typed on an Indian phone means India time. Must be within the next 60 days.
+function preferredTime(v) {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return null;
+  const d = new Date(`${v}:00+05:30`);
+  const now = Date.now();
+  if (Number.isNaN(d.getTime()) || d.getTime() < now - 5 * 60 * 1000 || d.getTime() > now + 60 * 86400 * 1000) return null;
+  return d.toISOString();
+}
 
 // "Book a free demo" form on the sales website.
 export async function POST(req) {
@@ -22,6 +32,7 @@ export async function POST(req) {
     shop_type: SHOP_TYPES.includes(body.shopType) ? body.shopType : "Other",
     area: cleanText(body.area, 100),
     message: cleanText(body.message, 500),
+    preferred_at: preferredTime(body.preferredAt),
   };
   if (lead.name.length < 2) return fail("Please enter your name.");
   if (!/^[6-9]\d{9}$/.test(lead.phone)) return fail("Please enter a valid 10-digit mobile number.");
@@ -33,8 +44,9 @@ export async function POST(req) {
   const { count } = await db.from("leads").select("id", { count: "exact", head: true }).eq("client_hash", client).gte("created_at", since);
   if ((count || 0) >= 5) return fail("We already have your request. We'll call you soon!", 429);
 
-  const { error } = await db.from("leads").insert({ ...lead, client_hash: client });
+  const { data: saved, error } = await db.from("leads").insert({ ...lead, client_hash: client }).select("id").single();
   if (error) return fail("Could not send. Please try again or WhatsApp us.", 500);
+  await sendLeadEmail({ ...lead, id: saved?.id }); // never throws; the lead is already saved
   return NextResponse.json({ ok: true });
 }
 
@@ -43,7 +55,7 @@ export async function GET(req) {
   if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
   const { data, error } = await supabaseAdmin()
     .from("leads")
-    .select("id, name, phone, shop_name, shop_type, area, message, status, created_at")
+    .select("id, name, phone, shop_name, shop_type, area, message, status, created_at, preferred_at")
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) return fail("Could not load leads", 500);

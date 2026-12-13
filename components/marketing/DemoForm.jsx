@@ -6,7 +6,7 @@ const TYPES = ["Tea / coffee stall", "Tiffin centre", "Juice / beverages", "Fast
 
 // "Book a free demo": saves the lead and offers WhatsApp for a faster reply.
 export default function DemoForm() {
-  const [f, setF] = useState({ name: "", phone: "", shopName: "", shopType: TYPES[0], area: "", message: "", website: "" });
+  const [f, setF] = useState({ name: "", phone: "", shopName: "", shopType: TYPES[0], area: "", message: "", preferredAt: "", website: "" });
   const [state, setState] = useState({ busy: false, done: false, error: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const wa = whatsappSalesLink(`Hi Paytoken! I'd like a demo for my shop${f.shopName ? ` "${f.shopName}"` : ""}${f.area ? ` in ${f.area}` : ""}.`);
@@ -38,7 +38,8 @@ export default function DemoForm() {
               onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="9876543210" autoComplete="tel-national" /></label>
             <label>Shop name<input required minLength={2} maxLength={100} value={f.shopName} onChange={set("shopName")} /></label>
             <label>Type of shop<select value={f.shopType} onChange={set("shopType")}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
-            <label className="full">Area / city<input maxLength={100} value={f.area} onChange={set("area")} placeholder="e.g. Gachibowli, Hyderabad" /></label>
+            <label>Area / city<input maxLength={100} value={f.area} onChange={set("area")} placeholder="e.g. Gachibowli, Hyderabad" /></label>
+            <label>Preferred day &amp; time (optional)<input type="datetime-local" value={f.preferredAt} onChange={set("preferredAt")} /></label>
             <label className="full">Anything you'd like us to know? (optional)
               <textarea rows={3} maxLength={500} value={f.message} onChange={set("message")} placeholder="e.g. about 200 teas a day, rush at 5 pm" /></label>
             <label className="hp" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={f.website} onChange={set("website")} /></label>

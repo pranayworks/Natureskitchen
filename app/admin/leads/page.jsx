@@ -63,6 +63,7 @@ export default function LeadsPage() {
                 <span className="muted" style={{ fontSize: 13 }}>{when(l.created_at)}</span>
               </div>
               <div>{l.name} · {l.shop_type}{l.area ? ` · ${l.area}` : ""}</div>
+              {l.preferred_at && <div style={{ fontSize: 14 }}>📅 Wants a demo on <strong>{when(l.preferred_at)}</strong></div>}
               {l.message && <div className="muted" style={{ fontSize: 14 }}>“{l.message}”</div>}
               <div className="row">
                 <a className="btn btn-soft" href={`tel:+91${l.phone}`}>📞 {l.phone}</a>

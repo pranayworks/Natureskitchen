@@ -40,7 +40,7 @@ class Query {
     if (this.op === "insert") {
       const row = {
         id: randomUUID(), status: "awaiting_payment", day: today(), token: null, created_at: new Date().toISOString(),
-        access_code: randomBytes(18).toString("hex"), feedback: null, ready_at: null, pickup_pin: null, ...this.row,
+        access_code: randomBytes(18).toString("hex"), feedback: null, ready_at: null, pickup_pin: null, status: this.table === "leads" ? "new" : "awaiting_payment", ...this.row,
       };
       if (this.table === "orders" && !(row.amount > 0)) return { data: null, error: { message: "amount check" } };
       db[this.table].push(row);
