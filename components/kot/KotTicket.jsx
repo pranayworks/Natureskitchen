@@ -58,18 +58,16 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
         ))}
       </ul>
       {msg && <p className={msg.startsWith("Cash") ? "okmsg" : "err"} style={{ margin: 0 }}>{msg}</p>}
-      <div className="row" style={{ marginTop: "auto" }}>
+      <div className="kot-actions">
         <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>Print</button>
         {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>Ready</button>}
+        {cashDue && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid cash token ${order.token}`}>Cancel</button>}
         {cashDue ? (
-          <>
-            <button className="btn-cash" style={{ flex: 1 }} disabled={busy} onClick={() => rpc("mark_cash_received", "Cash received. You can hand it over now.")}>
-              💵 Cash received {rupees(order.amount)}
-            </button>
-            <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid cash token ${order.token}`}>Cancel</button>
-          </>
+          <button className="btn-cash kot-main" disabled={busy} onClick={() => rpc("mark_cash_received", "Cash received. You can hand it over now.")}>
+            💵 Cash received {rupees(order.amount)}
+          </button>
         ) : (
-          <button className="btn-ok" style={{ flex: 1 }} disabled={busy} onClick={done}>Hand over #{order.token}</button>
+          <button className="btn-ok kot-main" disabled={busy} onClick={done}>Hand over #{order.token}</button>
         )}
       </div>
     </div>
