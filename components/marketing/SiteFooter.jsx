@@ -14,17 +14,18 @@ export default function SiteFooter() {
         </div>
         <nav aria-label="Product">
           <strong>Product</strong>
-          <Link href="/#how">How it works</Link>
-          <Link href="/#features">Features</Link>
-          <Link href="/#different">Why Paytoken</Link>
+          <Link href="/features">Features</Link>
+          <Link href="/why-paytoken">Why Paytoken</Link>
+          <Link href="/pricing">Pricing</Link>
+          <Link href="/pricing#calculator">Khata calculator</Link>
+          <Link href="/roadmap">Roadmap &amp; what&apos;s new</Link>
           <Link href="/#live-demo">Live demo</Link>
-          <Link href="/#calculator">Khata calculator</Link>
-          <Link href="/#pricing">Pricing</Link>
         </nav>
         <nav aria-label="Company">
           <strong>Company</strong>
+          <Link href="/about">About us</Link>
           <Link href="/contact">Contact us</Link>
-          <Link href="/#refer">Refer a shop</Link>
+          <Link href="/refer">Refer a shop</Link>
           <Link href="/#demo">Book a free demo</Link>
           <Link href="/dashboard">Shop login</Link>
         </nav>

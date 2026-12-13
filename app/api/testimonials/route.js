@@ -6,8 +6,8 @@ import { isPlatformAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
-const COLS = "id, person_name, shop_name, area, quote, approved, sort, created_at";
-const refreshSite = () => { try { revalidatePath("/"); } catch { /* not available in tests */ } };
+const COLS = "id, person_name, shop_name, area, quote, approved, sort, created_at, photo_url, rating";
+const refreshSite = () => { try { revalidatePath("/"); revalidatePath("/why-paytoken"); } catch { /* not available in tests */ } };
 
 // Testimonials are managed only by the Paytoken team (PLATFORM_ADMIN_IDS).
 export async function GET(req) {
@@ -26,12 +26,13 @@ export async function POST(req) {
     area: cleanText(b.area, 60),
     quote: cleanText(b.quote, 400),
     approved: false,
+    rating: Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 ? b.rating : 5,
   };
   if (row.person_name.length < 2 || row.shop_name.length < 2) return fail("Name and shop name are needed.");
   if (row.quote.length < 10) return fail("The quote is too short.");
-  const { error } = await supabaseAdmin().from("testimonials").insert(row);
+  const { data, error } = await supabaseAdmin().from("testimonials").insert(row).select("id").single();
   if (error) return fail("Could not save", 500);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, id: data?.id });
 }
 
 export async function PATCH(req) {

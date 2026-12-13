@@ -40,7 +40,7 @@ export default function LossCalculator() {
             <div style={{ opacity: 0.85, fontSize: 14, marginTop: 8 }}>
               Plus about {rupees(pending)} a month sitting in khata that you have to chase. With pay-first tokens, every order is paid before you make it.
             </div>
-            <a href="#demo" className="btn btn-tur" style={{ marginTop: 12, justifySelf: "start" }}>Stop the loss · Book a demo</a>
+            <a href="/#demo" className="btn btn-tur" style={{ marginTop: 12, justifySelf: "start" }}>Stop the loss · Book a demo</a>
           </div>
         </div>
       </div>

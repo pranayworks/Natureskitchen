@@ -41,7 +41,7 @@ export default function ShopTypePicker() {
             <div style={{ fontWeight: 700, fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--ok)" }}>With Paytoken</div>
             <ul>{t.gets.map((g) => <li key={g}>✅ {g}</li>)}</ul>
           </div>
-          <a href="#demo" className="btn btn-red" style={{ justifySelf: "start" }}>Book a demo for my {t.label.toLowerCase()} shop</a>
+          <a href="/#demo" className="btn btn-red" style={{ justifySelf: "start" }}>Book a demo for my {t.label.toLowerCase()} shop</a>
         </div>
       </div>
     </section>

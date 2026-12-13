@@ -14,7 +14,7 @@ export default function Hero() {
           </p>
           <p className="te" style={{ opacity: 0.9, margin: "8px 0 0" }}>ముందు పేమెంట్, తర్వాత టోకెన్. ఖాతా లేదు, గొడవ లేదు.</p>
           <div className="mk-cta">
-            <a href="#demo" className="btn btn-tur">Book a free demo</a>
+            <a href="/#demo" className="btn btn-tur">Book a free demo</a>
             <Link href={`/s/${DEMO_SHOP_ID}`} className="btn btn-ghost">Try the live demo →</Link>
           </div>
         </div>

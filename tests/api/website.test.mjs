@@ -67,3 +67,33 @@ test("testimonial text is cleaned (no HTML)", async () => {
   await call("POST", { personName: "Ravi", shopName: "Tea", quote: "<script>alert(1)</script> great shop" }, "admin-token");
   assert.ok(!db.testimonials[0].quote.includes("<"));
 });
+
+// ---------- Owner photos on testimonials ----------
+const photo = await import("../../app/api/testimonials/photo/route.js");
+const { fakeStorage } = await import("./fakeDb.mjs");
+const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
+const upload = (id, body, token = "admin-token") => photo.POST(new Request(`https://x.test/api/testimonials/photo?id=${id}`, {
+  method: "POST", headers: { "content-type": "image/jpeg", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body,
+}));
+
+test("admin can add a star rating and an owner photo; it is stored and linked", async () => {
+  const r = await call("POST", { personName: "Ravi", shopName: "Ravi Tea", quote: "No more khata at my stall!", rating: 4 }, "admin-token");
+  const { id } = await r.json();
+  assert.equal(db.testimonials[0].rating, 4);
+  const up = await upload(id, jpeg);
+  assert.equal(up.status, 200);
+  assert.match(db.testimonials[0].photo_url, /^https:\/\/.+\/site-media\/testimonials\/.+\.jpg$/);
+  assert.equal(Object.keys(fakeStorage).length, 1);
+});
+
+test("photo upload refuses non-images, other accounts and unknown testimonials", async () => {
+  const r = await call("POST", { personName: "Ravi", shopName: "Ravi Tea", quote: "No more khata at my stall!" }, "admin-token");
+  const { id } = await r.json();
+  assert.equal(db.testimonials[0].rating, 5, "default 5 stars");
+  assert.equal((await upload(id, jpeg, "shop-token")).status, 403);
+  assert.equal((await upload(id, jpeg, null)).status, 403);
+  assert.equal((await upload(id, Buffer.from("<script>alert(1)</script>"))).status, 400, "an HTML file pretending to be a photo");
+  assert.equal((await upload("00000000-0000-0000-0000-000000000000", jpeg)).status, 404);
+  assert.equal((await upload(id, Buffer.concat([jpeg, Buffer.alloc(2.1 * 1024 * 1024)]))).status, 413, "too big");
+  assert.equal(db.testimonials[0].photo_url, undefined);
+});

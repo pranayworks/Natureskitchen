@@ -26,7 +26,7 @@ export default async function LiveDemo() {
           </div>
           <div className="mk-cta">
             <Link href={`/s/${DEMO_SHOP_ID}`} className="btn btn-tur">Open the demo shop →</Link>
-            <a href="#demo" className="btn btn-ghost">Book a demo at my shop</a>
+            <a href="/#demo" className="btn btn-ghost">Book a demo at my shop</a>
           </div>
         </div>
         <div className="mk-device" aria-hidden="true">

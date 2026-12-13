@@ -4,7 +4,8 @@ import { randomUUID, randomBytes } from "node:crypto";
 
 export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [] };
 export const fakeUsers = {}; // token -> user
-export const fakeRpc = {}; // name -> (args) => ({ data, error })
+export const fakeRpc = {};
+export const fakeStorage = {}; // path -> { bytes, contentType } // name -> (args) => ({ data, error })
 export const resetDb = () => { for (const k of Object.keys(db)) db[k].length = 0; };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
@@ -83,6 +84,12 @@ function markOrderPaid({ p_order_id, p_mode, p_ref }) {
 export function supabaseAdmin() {
   return {
     from: (t) => new Query(t),
+    storage: {
+      from: (bucket) => ({
+        upload: async (path, buf, opts) => { fakeStorage[`${bucket}/${path}`] = { bytes: buf.length, contentType: opts?.contentType }; return { data: { path }, error: null }; },
+        getPublicUrl: (path) => ({ data: { publicUrl: `https://fake.supabase.co/storage/v1/object/public/${bucket}/${path}` } }),
+      }),
+    },
     auth: { getUser: async (token) => (fakeUsers[token] ? { data: { user: fakeUsers[token] }, error: null } : { data: { user: null }, error: { message: "bad token" } }) },
     rpc: async (name, args) => (name === "mark_order_paid" ? markOrderPaid(args) : fakeRpc[name] ? fakeRpc[name](args) : { data: null, error: { message: "unknown rpc" } }),
   };

@@ -7,8 +7,8 @@ export default function FloatingCta() {
     <>
       {wa && <a href={wa} target="_blank" rel="noreferrer" className="mk-wa" aria-label="Chat with Paytoken on WhatsApp">💬</a>}
       <div className="mk-mobile-cta">
-        <a href="#live-demo" className="btn btn-soft">Try demo</a>
-        <a href="#demo" className="btn btn-red">Book free demo</a>
+        <a href="/#live-demo" className="btn btn-soft">Try demo</a>
+        <a href="/#demo" className="btn btn-red">Book free demo</a>
       </div>
     </>
   );
