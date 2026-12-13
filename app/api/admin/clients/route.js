@@ -122,7 +122,14 @@ export async function POST(req) {
       if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
       if (b.businessType !== undefined) { if (!TYPE_KEYS.includes(b.businessType)) return fail("Invalid type"); patch.business_type = b.businessType; }
       if (b.slug !== undefined) { if (!validSlug(b.slug)) return fail("Short link: 3–40 small letters, numbers or dashes, and not a website page name"); patch.slug = b.slug; }
-      if (b.paymentMode !== undefined) { if (!["test", "cashfree"].includes(b.paymentMode)) return fail("Invalid payment mode"); patch.payment_mode = b.paymentMode; }
+      if (b.paymentMode !== undefined) {
+        if (!["test", "cashfree"].includes(b.paymentMode)) return fail("Invalid payment mode");
+        // Real money must go straight to the shop's own bank (Easy Split), never sit in Paytoken's account.
+        if (b.paymentMode === "cashfree" && shop.payment_mode !== "cashfree" && !(shop.cf_vendor_id && shop.cf_vendor_status === "ACTIVE")) {
+          return fail("Add the shop's bank account under \"Payout account\" first, and wait until Cashfree shows it as ACTIVE. Then switch to live payments.");
+        }
+        patch.payment_mode = b.paymentMode;
+      }
       if (b.splitPercent !== undefined) { const p = Number(b.splitPercent); if (!(p > 0 && p <= 100)) return fail("Shop's share must be between 0 and 100%"); patch.split_percent = Math.round(p * 100) / 100; }
       if (!Object.keys(patch).length) return fail("Nothing to change");
       const changed = Object.keys(patch).filter((k) => String(patch[k] ?? "") !== String(shop[k] ?? ""));

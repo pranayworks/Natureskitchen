@@ -111,6 +111,7 @@ test("editing: short link rules, payment mode and the shop's share are checked",
   assert.equal((await call("POST", { action: "update", shopId: id, splitPercent: 0 })).status, 400);
   assert.equal((await call("POST", { action: "update", shopId: id, splitPercent: 101 })).status, 400);
   assert.equal((await call("POST", { action: "update", shopId: id, paymentMode: "phonepe" })).status, 400);
+  Object.assign(db.shops.find((x) => x.id === id), { cf_vendor_id: "PT_y", cf_vendor_status: "ACTIVE" }); // bank verified first
   assert.equal((await call("POST", { action: "update", shopId: id, slug: "ravi-tea", splitPercent: 98.5, paymentMode: "cashfree" })).status, 200);
   assert.equal(db.shops[0].slug, "ravi-tea");
   assert.equal(db.shops[0].split_percent, 98.5);
@@ -163,4 +164,17 @@ test("plan dates and short links", () => {
   assert.equal(validSlug("features"), false);
   assert.equal(validSlug("a"), false);
   assert.equal(validSlug("x--y"), false);
+});
+
+test("a shop can't go live with real payments until its own bank account is ACTIVE", async () => {
+  await newClient();
+  const id = db.shops[0].id;
+  let r = await call("POST", { action: "update", shopId: id, paymentMode: "cashfree" });
+  assert.equal(r.status, 400);
+  assert.match(r.json.error, /bank account/);
+  assert.equal(db.shops[0].payment_mode ?? "test", "test");
+  Object.assign(db.shops[0], { cf_vendor_id: "PT_x", cf_vendor_status: "ACTIVE" });
+  r = await call("POST", { action: "update", shopId: id, paymentMode: "cashfree" });
+  assert.equal(r.status, 200);
+  assert.equal(db.shops[0].payment_mode, "cashfree");
 });
