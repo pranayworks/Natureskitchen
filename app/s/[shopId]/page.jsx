@@ -39,7 +39,7 @@ export default function CustomerMenu({ params }) {
     (entries) =>
       entries
         .map((e) => ({ ...e, key: lineKey(e.itemId, e.notes), item: byId.get(e.itemId), notes: e.notes || [] }))
-        .filter((l) => l.item && !l.item.counter_only),
+        .filter((l) => l.item && !l.item.counter_only && l.item.price > 0),
     [byId],
   );
 
