@@ -182,3 +182,6 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .mk-table .us { background: color-mix(in srgb, var(--ok) 10%, transparent); font-weight: 800; }
 .mk-table thead .us { background: var(--ok); color: #fff; }
 .mk-table td { font-size: 18px; }
+/* The example phone on the website is always a light screen, even in dark mode,
+   so its boxes and labels never turn dark-on-dark. */
+.mk-phone { --bg: #fff8ef; --card: #ffffff; --ink: #22110c; --mute: #7a5a4e; --line: #efdccd; --soft: #fbeee2; --red: #c8102e; color: #22110c; }
