@@ -1,4 +1,5 @@
 "use client";
+import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { use, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -75,7 +76,7 @@ function TokenView({ orderId }) {
   return (
     <div className="card" style={{ textAlign: "center", padding: 22 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <span className="muted">{o.shopName}</span>
+        <span style={{ textAlign: "left" }}><strong>{o.shopName}</strong><ByPaytoken label={t.by} /></span>
         <div><LangToggle lang={lang} setLang={setLang} label={t.language} /></div>
       </div>
       {o.token ? (
@@ -135,6 +136,7 @@ function TokenView({ orderId }) {
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>{t.ref} {o.paymentRef}</p>}
       {o.status === "handed_over" && o.canRate && <Feedback orderId={orderId} code={code} reviewUrl={o.reviewUrl} t={t} />}
       <Link href={`/s/${o.shopId}`} className="btn btn-soft" style={{ marginTop: 16, width: "100%" }}>{t.orderMore}</Link>
+      <PoweredBy text={t.ownShop} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import Logo from "@/components/brand/Logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
@@ -28,7 +29,8 @@ export default function Login() {
 
   return (
     <main className="wrap" style={{ maxWidth: 420, padding: "48px 16px" }}>
-      <h1 style={{ fontSize: 30, marginBottom: 6 }}>🎟️ Paytoken</h1>
+      <Logo variant="onLight" height={44} style={{ marginBottom: 14 }} />
+      <h1 className="sr-only">Paytoken</h1>
       <p className="muted">Shop owner {mode === "signin" ? "sign in" : "sign up"}</p>
       <form onSubmit={submit} className="card" style={{ display: "grid", gap: 12 }}>
         <label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: "100%" }} autoComplete="email" /></label>

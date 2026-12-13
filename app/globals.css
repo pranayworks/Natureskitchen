@@ -4,7 +4,8 @@
   --ink: #22110c;
   --mute: #7a5a4e;
   --line: #efdccd;
-  --red: #c8102e;
+  --brand: #e8344f;
+  --red: #cc1f3c;
   --tur: #f5b301;
   --ok: #0a7f46;
   --soft: #fbeee2;
@@ -34,7 +35,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .btn-soft { background: var(--soft); color: var(--ink); border: 1px solid var(--line); }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
-.band { background: var(--red); color: #fff; }
+.band { background: var(--brand); color: #fff; }
 .banner { background: var(--tur); color: #22110c; text-align: center; padding: 8px 16px; font-size: 14px; }
 .err { color: var(--red); font-weight: 600; }
 .okmsg { color: var(--ok); font-weight: 600; }
@@ -79,23 +80,22 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* ---------- Paytoken sales website ---------- */
-.mk-nav { position: sticky; top: 0; z-index: 10; background: var(--red); color: #fff; }
+.mk-nav { position: sticky; top: 0; z-index: 10; background: var(--brand); color: #fff; }
 .mk-nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
 .mk-nav nav { display: flex; gap: 18px; font-weight: 600; font-size: 15px; }
 .mk-nav nav a { text-decoration: none; opacity: .9; }
 @media (max-width: 760px) { .mk-nav nav { display: none; } }
-.mk-logo { font-weight: 800; font-size: 22px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
-.mk-logo span { background: var(--tur); color: #22110c; border-radius: 8px; padding: 0 7px; font-size: 16px; }
-.mk-hero { background: var(--red); color: #fff; padding: 36px 0 56px; }
+.mk-logo { text-decoration: none; display: inline-flex; align-items: center; }
+.mk-hero { background: var(--brand); color: #fff; padding: 36px 0 56px; }
 .mk-hero .wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 32px; align-items: center; }
 @media (max-width: 820px) { .mk-hero .wrap { grid-template-columns: 1fr; } }
 .mk-hero h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.04; }
-.mk-hero p.lead { font-size: 19px; opacity: .92; max-width: 560px; }
+.mk-hero p.lead { font-size: 19px; font-weight: 500; max-width: 560px; }
 .mk-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .mk-cta .btn { min-height: 50px; font-size: 17px; padding: 0 22px; }
 .btn-ghost { border: 2px solid rgb(255 255 255 / .7); color: #fff; }
 .mk-phone { justify-self: center; width: min(300px, 100%); background: #fff; color: #22110c; border-radius: 34px; padding: 18px 16px 22px; border: 8px solid #22110c; box-shadow: 0 24px 60px rgb(0 0 0 / .35); text-align: center; }
-.mk-phone .tok { font-size: 92px; font-weight: 800; color: #c8102e; line-height: 1; }
+.mk-phone .tok { font-size: 92px; font-weight: 800; color: #cc1f3c; line-height: 1; }
 .mk-sec { padding: 56px 0; }
 .mk-sec h2 { font-size: clamp(28px, 4.5vw, 40px); margin-bottom: 10px; }
 .mk-sec .sub { color: var(--mute); font-size: 18px; max-width: 680px; margin: 0 0 26px; }
@@ -184,7 +184,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .mk-table td { font-size: 18px; }
 /* The example phone on the website is always a light screen, even in dark mode,
    so its boxes and labels never turn dark-on-dark. */
-.mk-phone { --bg: #fff8ef; --card: #ffffff; --ink: #22110c; --mute: #7a5a4e; --line: #efdccd; --soft: #fbeee2; --red: #c8102e; color: #22110c; }
+.mk-phone { --bg: #fff8ef; --card: #ffffff; --ink: #22110c; --mute: #7a5a4e; --line: #efdccd; --soft: #fbeee2; --red: #cc1f3c; color: #22110c; }
 .search-box { display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 0 12px; margin-bottom: 12px; }
 .search-box:focus-within { border-color: var(--red); }
 .search-box input { flex: 1; border: 0; background: transparent; min-height: 48px; padding: 0; outline: none; }
@@ -231,7 +231,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 @media (max-width: 820px) { .about { grid-template-columns: 1fr; } }
 .about-quote { border-top: 6px solid var(--red); padding: 24px; }
 .lang-select { display: inline-flex; align-items: center; gap: 4px; background: #fff; color: var(--red); border-radius: 999px; padding: 0 4px 0 10px; border: 1px solid rgb(255 255 255 / .6); }
-.lang-select select { border: 0; background: transparent; color: #c8102e; font-weight: 700; min-height: 36px; padding: 0 6px; font-size: 15px; cursor: pointer; }
+.lang-select select { border: 0; background: transparent; color: #cc1f3c; font-weight: 700; min-height: 36px; padding: 0 6px; font-size: 15px; cursor: pointer; }
 /* Team Clients page */
 .client { display: grid; gap: 12px; }
 .client-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px 16px; margin: 0; }
@@ -242,7 +242,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .client-panel { background: var(--soft); border-radius: 14px; padding: 14px; }
 
 /* ================= Team console (admin) ================= */
-.ad-root { --ad-bg: #f5f6f8; --ad-card: #ffffff; --ad-ink: #111827; --ad-mute: #6b7280; --ad-line: #e5e7eb; --ad-soft: #f3f4f6; --ad-accent: #c8102e; --ad-green: #047857; --ad-amber: #b45309; --ad-blue: #1d4ed8;
+.ad-root { --ad-bg: #f5f6f8; --ad-card: #ffffff; --ad-ink: #111827; --ad-mute: #6b7280; --ad-line: #e5e7eb; --ad-soft: #f3f4f6; --ad-accent: #cc1f3c; --ad-green: #047857; --ad-amber: #b45309; --ad-blue: #1d4ed8;
   min-height: 100vh; background: var(--ad-bg); color: var(--ad-ink); font-family: Figtree, system-ui, sans-serif; display: flex; color-scheme: light; }
 .ad-loading { align-items: center; justify-content: center; color: var(--ad-mute); }
 .ad-side { width: 240px; flex: none; background: #0f172a; color: #cbd5e1; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; padding: 16px 12px; }
@@ -279,7 +279,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .ad-btn:hover { background: var(--ad-soft); }
 .ad-btn:disabled { opacity: .5; cursor: default; }
 .ad-btn.primary { background: var(--ad-accent); border-color: var(--ad-accent); color: #fff; }
-.ad-btn.primary:hover { background: #a60d26; }
+.ad-btn.primary:hover { background: #a8182f; }
 .ad-btn.dark { background: #111827; border-color: #111827; color: #fff; }
 .ad-btn.success { background: #ecfdf5; border-color: #a7f3d0; color: var(--ad-green); }
 .ad-btn.whatsapp { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
@@ -408,3 +408,12 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .ad-trend.up { color: var(--ad-green); font-weight: 600; }
 .ad-trend.down { color: #b91c1c; font-weight: 600; }
 .ad-select { min-height: 36px; border: 1px solid var(--ad-line); border-radius: 8px; padding: 0 10px; background: var(--ad-card); font-size: 14px; }
+
+/* Brand */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.powered-by { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 28px auto 8px; color: var(--mute); font-size: 13px; font-weight: 600; text-decoration: none; width: fit-content; padding: 8px 12px; border-radius: 12px; }
+.powered-by:hover { background: var(--soft); color: var(--ink); }
+.by-paytoken { display: flex; width: fit-content; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; font-weight: 600; text-decoration: none; color: var(--mute); }
+.by-paytoken.on-red { color: rgb(255 255 255 / .9); padding: 3px 8px 3px 6px; margin-left: -6px; border-radius: 999px; background: rgb(0 0 0 / .12); }
+.ad-brand-mark { display: grid; gap: 6px; }
+.ad-brand-mark small { color: #94a3b8; font-size: 12px; }

@@ -6,6 +6,7 @@ import { indiaToday } from "@/lib/dates";
 import { renewalsDue, whenText, niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
 import { logActivity } from "@/lib/activity";
+import { logoImg } from "@/lib/leadEmail";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -61,9 +62,9 @@ export async function GET(req) {
           from: process.env.LEAD_FROM_EMAIL || "Paytoken <onboarding@resend.dev>",
           to: [process.env.LEAD_NOTIFY_EMAIL],
           subject: `🔔 ${due.length} client plan${due.length === 1 ? "" : "s"} to renew (${niceDate(today)})`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto"><h2 style="margin:0 0 12px">Plans to renew</h2>
+          html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto"><div style="background:#E8344F;padding:14px 16px;border-radius:10px 10px 0 0">${logoImg()}</div><h2 style="margin:12px 0">Plans to renew</h2>
             <table style="border-collapse:collapse;width:100%;font-size:14px">${rows}</table>
-            <p><a href="${esc(site)}/admin/clients" style="display:inline-block;background:#c8102e;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px">Open Clients</a></p></div>`,
+            <p><a href="${esc(site)}/admin/clients" style="display:inline-block;background:#CC1F3C;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px">Open Clients</a></p></div>`,
         }),
         signal: AbortSignal.timeout(6000),
       });

@@ -1,4 +1,5 @@
 "use client";
+import Logo from "@/components/brand/Logo";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
@@ -35,7 +36,8 @@ export default function Welcome() {
 
   return (
     <main className="wrap" style={{ maxWidth: 440, padding: "48px 16px" }}>
-      <h1 style={{ fontSize: 30, marginBottom: 6 }}>🎟️ Welcome to Paytoken</h1>
+      <Logo variant="onLight" height={44} style={{ marginBottom: 14 }} />
+      <h1 style={{ fontSize: 28, marginBottom: 6 }}>Welcome to Paytoken</h1>
       {state === "checking" && <p className="muted">Opening your account…</p>}
       {state === "expired" && (
         <div className="card">

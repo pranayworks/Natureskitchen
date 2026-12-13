@@ -1,4 +1,5 @@
 "use client";
+import Logo from "@/components/brand/Logo";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -28,8 +29,7 @@ export default function AdminShell({ title, subtitle, actions, children }) {
     <div className="ad-root">
       <aside className={`ad-side${open ? " open" : ""}`}>
         <div className="ad-brand">
-          <span className="ad-logo">P</span>
-          <div><strong>Paytoken</strong><small>Team console</small></div>
+          <div className="ad-brand-mark"><Logo variant="onDark" height={26} /><small>Team console</small></div>
           <button type="button" className="ad-icon-btn ad-only-mobile" aria-label="Close menu" onClick={() => setOpen(false)}><X size={18} /></button>
         </div>
         <nav aria-label="Team pages">

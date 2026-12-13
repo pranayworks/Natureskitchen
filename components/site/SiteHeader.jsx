@@ -1,4 +1,5 @@
 "use client";
+import Logo from "@/components/brand/Logo";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -26,7 +27,7 @@ export default function SiteHeader() {
   return (
     <header className="mk-nav">
       <div className="wrap">
-        <Link href="/" className="mk-logo">Pay<span>token</span></Link>
+        <Link href="/" className="mk-logo" aria-label="Paytoken home"><Logo height={30} title="Paytoken" /></Link>
         <nav aria-label="Main" className="nav-desktop">
           {LINKS.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
         </nav>

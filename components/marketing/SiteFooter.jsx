@@ -1,3 +1,4 @@
+import Logo from "@/components/brand/Logo";
 import Link from "next/link";
 import { COMPANY, whatsappSalesLink } from "@/lib/site";
 
@@ -8,7 +9,7 @@ export default function SiteFooter() {
     <footer className="mk-foot">
       <div className="wrap mk-foot-grid">
         <div>
-          <div className="mk-logo" style={{ color: "#fff" }}>Pay<span>token</span></div>
+          <Logo variant="onDark" height={30} />
           <p style={{ margin: "10px 0 0", opacity: 0.85 }}>Pay first. Collect with a token. No more khata.</p>
           <p style={{ margin: "10px 0 0", opacity: 0.85 }}>📍 {COMPANY.address ? `${COMPANY.address}, ` : ""}{COMPANY.city}</p>
         </div>

@@ -1,4 +1,5 @@
 "use client";
+import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/i18n";
@@ -131,6 +132,7 @@ export default function CustomerMenu({ params }) {
         <div className="wrap row" style={{ padding: "22px 16px 18px", maxWidth: 760, justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <h1 style={{ fontSize: 30 }}>{shop.name}</h1>
+            <ByPaytoken onRed label={t.by} />
             <p style={{ margin: "4px 0 0", opacity: 0.85 }}>{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
           </div>
           <div style={{ display: "grid", gap: 8, justifyItems: "end" }}>
@@ -191,6 +193,7 @@ export default function CustomerMenu({ params }) {
           </>
         )}
       </div>
+      <div className="wrap" style={{ paddingBottom: 96 }}><PoweredBy text={t.ownShop} /></div>
       <CartBar count={count} total={total} t={t} onOpen={() => setCartOpen(true)} />
       {customizing && (
         <CustomizeSheet item={customizing} t={t} noteLabel={noteLabel} onClose={() => setCustomizing(null)}

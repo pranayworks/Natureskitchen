@@ -1,12 +1,17 @@
 import "./globals.css";
 import AuthLinkCatcher from "@/components/site/AuthLinkCatcher";
 
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://paytoken-app.vercel.app").replace(/\/+$/, "");
+
 export const metadata = {
+  metadataBase: new URL(SITE),
+  applicationName: "Paytoken",
+  openGraph: { siteName: "Paytoken", type: "website" },
   title: "Paytoken · Pay first. Collect with a token. No more khata.",
   description: "QR ordering for tea stalls, tiffin centres and small food shops. Customers scan, pay by UPI and get a token. No khata, no rush-hour chaos.",
 };
 
-export const viewport = { width: "device-width", initialScale: 1 };
+export const viewport = { width: "device-width", initialScale: 1, themeColor: "#E8344F" };
 
 export default function RootLayout({ children }) {
   return (
