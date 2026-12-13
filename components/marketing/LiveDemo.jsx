@@ -1,10 +1,10 @@
 import QRCode from "qrcode";
 import Link from "next/link";
-import { DEMO_SHOP_ID, COMPANY } from "@/lib/site";
+import { DEMO_PATH, COMPANY } from "@/lib/site";
 
 // "Try it yourself": scan a real QR with your own phone, or use the demo right here.
 export default async function LiveDemo() {
-  const url = `${COMPANY.site}/s/${DEMO_SHOP_ID}`;
+  const url = `${COMPANY.site}${DEMO_PATH}`;
   const svg = await QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#22110c", light: "#ffffff" } });
   return (
     <section className="mk-sec mk-dark" id="live-demo">
@@ -25,12 +25,12 @@ export default async function LiveDemo() {
             </ol>
           </div>
           <div className="mk-cta">
-            <Link href={`/s/${DEMO_SHOP_ID}`} className="btn btn-tur">Open the demo shop →</Link>
+            <Link href={DEMO_PATH} className="btn btn-tur">Open the demo shop →</Link>
             <a href="/#demo" className="btn btn-ghost">Book a demo at my shop</a>
           </div>
         </div>
         <div className="mk-device" aria-hidden="true">
-          <iframe src={`/s/${DEMO_SHOP_ID}`} title="Paytoken demo shop" loading="lazy" tabIndex={-1} />
+          <iframe src={DEMO_PATH} title="Paytoken demo shop" loading="lazy" tabIndex={-1} />
         </div>
       </div>
     </section>

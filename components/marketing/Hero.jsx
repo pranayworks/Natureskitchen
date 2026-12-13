@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DEMO_SHOP_ID } from "@/lib/site";
+import { DEMO_PATH } from "@/lib/site";
 
 // Top of the sales site: the promise, two buttons, and a phone showing a token.
 export default function Hero() {
@@ -15,7 +15,7 @@ export default function Hero() {
           <p className="te" style={{ opacity: 0.9, margin: "8px 0 0" }}>ముందు పేమెంట్, తర్వాత టోకెన్. ఖాతా లేదు, గొడవ లేదు.</p>
           <div className="mk-cta">
             <a href="/#demo" className="btn btn-tur">Book a free demo</a>
-            <Link href={`/s/${DEMO_SHOP_ID}`} className="btn btn-ghost">Try the live demo →</Link>
+            <Link href={DEMO_PATH} className="btn btn-ghost">Try the live demo →</Link>
           </div>
         </div>
         <div className="mk-phone" aria-label="Example: a customer's phone showing token 12">
