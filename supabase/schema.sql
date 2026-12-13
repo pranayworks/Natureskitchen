@@ -175,3 +175,12 @@ begin
   alter publication supabase_realtime add table public.orders;
 exception when duplicate_object then null;
 end $$;
+
+-- ---------- Table access ----------
+-- Some Supabase projects don't expose new tables automatically, so grant exactly what each role needs.
+grant select, insert, update, delete on public.shops, public.menu_items, public.orders, public.token_counters to service_role;
+grant select, insert, update, delete on public.shops, public.menu_items to authenticated;
+grant select on public.orders to authenticated;
+revoke truncate, trigger, references on public.shops, public.menu_items, public.orders, public.token_counters from anon, authenticated;
+revoke all on public.token_counters from anon, authenticated;
+revoke all on public.shops, public.menu_items, public.orders from anon;

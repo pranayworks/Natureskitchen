@@ -16,7 +16,8 @@ export async function POST(req) {
   if (!isUuid(shopId) || !lines) return fail("Invalid order");
 
   const db = supabaseAdmin();
-  const { data: shop } = await db.from("shops").select("id, payment_mode, accepting_orders").eq("id", shopId).maybeSingle();
+  const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders").eq("id", shopId).maybeSingle();
+  if (shopError) return fail("Could not load the shop", 500);
   if (!shop) return fail("Shop not found", 404);
   if (!shop.accepting_orders) return fail("This shop is not taking QR orders right now. Please order at the counter.");
 
