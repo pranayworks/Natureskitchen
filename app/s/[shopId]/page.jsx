@@ -34,6 +34,7 @@ export default function CustomerMenu({ params }) {
   }, [shopId]);
 
   const items = useMemo(() => data?.items || [], [data]);
+  useEffect(() => { if (data?.shop?.name) document.title = `${data.shop.name} · Order & pay`; }, [data]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
   // Resolve saved {itemId, notes, qty} entries against today's menu.
@@ -133,6 +134,8 @@ export default function CustomerMenu({ params }) {
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!shop.accepting_orders ? (
           <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.paused}</p>
+        ) : items.length === 0 ? (
+          <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.noMenu}</p>
         ) : (
           <>
             <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />

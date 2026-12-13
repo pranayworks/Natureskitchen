@@ -38,6 +38,7 @@ export async function GET(_req, { params }) {
   // cost one server call per 15 s instead of one each. Menu edits show within ~15 s.
   return NextResponse.json(
     { shop, items, popular: popularItemIds(today || []) },
-    { headers: { "Cache-Control": "public, max-age=0, s-maxage=15, stale-while-revalidate=60" } },
+    // An empty menu (a shop still being set up) is never cached, so items show the moment they're added.
+    { headers: { "Cache-Control": items.length ? "public, max-age=0, s-maxage=15, stale-while-revalidate=15" : "no-store" } },
   );
 }
