@@ -6,7 +6,7 @@ import NextSteps from "@/components/site/NextSteps";
 import { getPublicStats, getTestimonials, getShowcaseShops } from "@/lib/publicData";
 
 export const metadata = { title: "Why Paytoken · Paytoken", description: "How Paytoken compares with UPI QR stickers and billing software, and how it keeps your money safe." };
-export const revalidate = 300;
+export const revalidate = 60;
 
 export default async function WhyPage() {
   const [stats, testimonials, shops] = await Promise.all([getPublicStats(), getTestimonials(), getShowcaseShops()]);

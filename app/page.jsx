@@ -14,8 +14,8 @@ export const metadata = {
     "QR ordering for tea stalls, tiffin centres and street food shops. Customers scan, pay by UPI and get a token. Stop khata losses and rush-hour chaos.",
 };
 
-// Refresh live numbers, testimonials and shop names every 5 minutes.
-export const revalidate = 300;
+// Refresh live numbers, testimonials and shop names every minute (and at once when the team edits them).
+export const revalidate = 60;
 
 // Home: the short version. Details live on their own pages (see the menu bar).
 export default async function Home() {

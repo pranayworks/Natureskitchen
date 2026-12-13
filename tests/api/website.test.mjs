@@ -53,14 +53,16 @@ test("only the Paytoken admin can add, approve or delete testimonials", async ()
   assert.equal((await call("POST", t, "shop-token")).status, 403);
   assert.equal((await call("GET", null, "shop-token")).status, 403);
   assert.equal((await call("POST", t, "admin-token")).status, 200);
-  assert.equal(db.testimonials[0].approved, false, "new testimonials start hidden");
+  assert.equal(db.testimonials[0].approved, true, "new testimonials show on the website by default");
+  await call("POST", { ...t, approved: false }, "admin-token");
+  assert.equal(db.testimonials[1].approved, false, "unless the team unticks it");
   const id = db.testimonials[0].id;
   assert.equal((await call("PATCH", { id, approved: true }, "shop-token")).status, 403);
-  assert.equal((await call("PATCH", { id, approved: true }, "admin-token")).status, 200);
-  assert.equal(db.testimonials[0].approved, true);
+  assert.equal((await call("PATCH", { id, approved: false }, "admin-token")).status, 200);
+  assert.equal(db.testimonials[0].approved, false);
   assert.equal((await call("DELETE", null, "shop-token", `?id=${id}`)).status, 403);
   assert.equal((await call("DELETE", null, "admin-token", `?id=${id}`)).status, 200);
-  assert.equal(db.testimonials.length, 0);
+  assert.equal(db.testimonials.length, 1);
 });
 
 test("testimonial text is cleaned (no HTML)", async () => {

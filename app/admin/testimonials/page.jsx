@@ -11,7 +11,7 @@ export default function TestimonialsAdmin() {
   const user = useOwner();
   const [list, setList] = useState(null);
   const [error, setError] = useState("");
-  const [f, setF] = useState({ personName: "", shopName: "", area: "", quote: "", rating: 5 });
+  const [f, setF] = useState({ personName: "", shopName: "", area: "", quote: "", rating: 5, approved: true });
   const [photo, setPhoto] = useState(null);
   const [msg, setMsg] = useState("");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -63,10 +63,10 @@ export default function TestimonialsAdmin() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return setMsg(j.error || "Could not save");
     try { if (photo && j.id) await uploadPhoto(j.id, photo); } catch (err) { setMsg(`Saved, but ${err.message}`); load(); return; }
-    setF({ personName: "", shopName: "", area: "", quote: "", rating: 5 });
+    setF({ personName: "", shopName: "", area: "", quote: "", rating: 5, approved: true });
     setPhoto(null);
     e.target.reset();
-    setMsg("Saved. Turn on \"Show on website\" when it's ready.");
+    setMsg(f.approved ? "Saved and showing on the website (it can take up to a minute to appear)." : "Saved, hidden. Tap \"Show on website\" when it's ready.");
     load();
   };
   const changePhoto = async (t, file) => {
@@ -97,6 +97,7 @@ export default function TestimonialsAdmin() {
             <label>Stars<select value={f.rating} onChange={(e) => setF({ ...f, rating: Number(e.target.value) })}>
               {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{"★".repeat(n)} ({n})</option>)}</select></label>
             <label>Owner's photo (optional)<input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] || null)} /></label>
+            <label className="full row" style={{ gap: 8 }}><input type="checkbox" checked={f.approved} onChange={(e) => setF({ ...f, approved: e.target.checked })} style={{ width: 22, minHeight: 22 }} /> Show on the website now</label>
             <label className="full">What they said<textarea required minLength={10} maxLength={400} rows={3} value={f.quote} onChange={set("quote")} /></label>
             {msg && <p className="full muted" role="status" style={{ margin: 0 }}>{msg}</p>}
             <button className="btn-red full">Add testimonial</button>

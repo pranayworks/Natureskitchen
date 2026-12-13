@@ -25,13 +25,14 @@ export async function POST(req) {
     shop_name: cleanText(b.shopName, 80),
     area: cleanText(b.area, 60),
     quote: cleanText(b.quote, 400),
-    approved: false,
+    approved: b.approved !== false, // shown on the website straight away unless the team unticks it
     rating: Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 ? b.rating : 5,
   };
   if (row.person_name.length < 2 || row.shop_name.length < 2) return fail("Name and shop name are needed.");
   if (row.quote.length < 10) return fail("The quote is too short.");
   const { data, error } = await supabaseAdmin().from("testimonials").insert(row).select("id").single();
   if (error) return fail("Could not save", 500);
+  refreshSite();
   return NextResponse.json({ ok: true, id: data?.id });
 }
 
