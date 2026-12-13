@@ -2,7 +2,7 @@
 // It mirrors the real database rules that matter here (defaults, token counter, PIN).
 import { randomUUID, randomBytes } from "node:crypto";
 
-export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [] };
+export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [], admin_activity: [] };
 export const authUsers = []; // fake Supabase Auth users: { id, email }
 export const fakeUsers = {}; // token -> user
 export const fakeRpc = {};
@@ -19,6 +19,7 @@ class Query {
   upsert(row) { this.op = "upsert"; this.row = row; this.wantRows = false; return this; }
   neq(k, v) { this.filters.push((r) => r[k] !== v); return this; }
   eq(k, v) { this.filters.push((r) => r[k] === v); return this; }
+  not(k, op, v) { if (op === "is") this.filters.push((r) => (r[k] ?? null) !== v); return this; }
   is(k, v) { this.filters.push((r) => (r[k] ?? null) === v); return this; }
   gte(k, v) { this.filters.push((r) => r[k] >= v); return this; }
   lt(k, v) { this.filters.push((r) => r[k] < v); return this; }

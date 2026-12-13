@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { clientHash, cleanText } from "@/lib/secure";
 import { isPlatformAdmin } from "@/lib/admin";
+import { logActivity } from "@/lib/activity";
 import { sendLeadEmail } from "@/lib/leadEmail";
 
 export const dynamic = "force-dynamic";
@@ -74,10 +75,12 @@ export async function GET(req) {
 }
 
 export async function PATCH(req) {
-  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const actor = await isPlatformAdmin(req);
+  if (!actor) return fail("Not allowed", 403);
   const body = await req.json().catch(() => null);
   if (typeof body?.id !== "string" || !STATUSES.includes(body?.status)) return fail("Invalid update");
-  const { error } = await supabaseAdmin().from("leads").update({ status: body.status }).eq("id", body.id);
+  const { data: lead, error } = await supabaseAdmin().from("leads").update({ status: body.status }).eq("id", body.id).select("shop_name").maybeSingle();
   if (error) return fail("Could not update", 500);
+  await logActivity(supabaseAdmin(), actor, { action: "Updated demo request", type: "lead", id: body.id, name: lead?.shop_name || "", details: `status → ${body.status}` });
   return NextResponse.json({ ok: true });
 }

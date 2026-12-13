@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Download, Search, Store, IndianRupee, AlertTriangle, Wallet, X } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import AddClient from "@/components/admin/AddClient";
-import ClientCard, { clientState, STATE } from "@/components/admin/ClientCard";
+import ClientCard, { clientState, STATE, idleInfo } from "@/components/admin/ClientCard";
 import { Panel, Empty, Notice, Stat } from "@/components/admin/ui";
 import { useAdminApi } from "@/components/admin/useAdminApi";
 import { useOwner } from "@/components/owner/useOwner";
@@ -11,7 +11,7 @@ import { rupees } from "@/lib/format";
 import { typeLabel } from "@/lib/businessTypes";
 import { downloadCsv } from "@/lib/csv";
 
-const FILTERS = [["all", "All"], ["overdue", "Overdue"], ["due", "Renews soon"], ["active", "Active"], ["paused", "Paused"], ["none", "No plan date"]];
+const FILTERS = [["all", "All"], ["overdue", "Overdue"], ["due", "Renews soon"], ["idle", "Not using"], ["active", "Active"], ["paused", "Paused"], ["none", "No plan date"]];
 
 // Every client shop: plan, payments, pause/resume, login links and payout accounts.
 export default function ClientsPage() {
@@ -23,6 +23,11 @@ export default function ClientsPage() {
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
+  const [payFor, setPayFor] = useState("");
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("pay");
+    if (id) { setPayFor(id); setFilter("all"); }
+  }, []);
 
   const load = useCallback(async () => {
     const r = await api("GET");
@@ -33,9 +38,11 @@ export default function ClientsPage() {
   useEffect(() => { if (user) load(); }, [user, load]);
 
   const clients = data?.clients || [];
-  const count = (k) => clients.filter((c) => clientState(c) === k).length;
+  const is = (c, k) => (k === "idle" ? !!idleInfo(c) : clientState(c) === k);
+  const count = (k) => clients.filter((c) => is(c, k)).length;
   const shown = clients
-    .filter((c) => filter === "all" || clientState(c) === filter)
+    .filter((c) => filter === "all" || is(c, filter))
+    .filter((c) => !payFor || c.id === payFor)
     .filter((c) => !q || `${c.name} ${c.area} ${c.owner_email} ${c.owner_phone} ${c.slug}`.toLowerCase().includes(q.toLowerCase()));
   const monthly = clients.filter((c) => ["active", "due"].includes(clientState(c))).reduce((n, c) => n + (c.plan_amount || 0), 0);
   const received = clients.reduce((n, c) => n + c.total_paid, 0);
@@ -73,7 +80,8 @@ export default function ClientsPage() {
           <Panel title={`${shown.length} client${shown.length === 1 ? "" : "s"}`} icon={Store}>
             <div style={{ margin: "-14px -16px" }}>
               {shown.length === 0 ? <Empty icon={Store} title="No clients here">Use “New client” to create a shop and send the owner their login.</Empty>
-                : shown.map((c) => <ClientCard key={c.id} c={c} api={api} reload={load} cashfree={data.cashfree} notify={setMsg} />)}
+                : shown.map((c) => <ClientCard key={c.id} c={c} api={api} reload={load} cashfree={data.cashfree} notify={setMsg} startPanel={c.id === payFor ? "pay" : ""} contact={process.env.NEXT_PUBLIC_COMPANY_PHONE || ""} />)}
+              {payFor && <div style={{ padding: 12 }}><button className="ad-btn" onClick={() => { setPayFor(""); window.history.replaceState(null, "", "/admin/clients"); }}>Show all clients</button></div>}
             </div>
           </Panel>
         </>

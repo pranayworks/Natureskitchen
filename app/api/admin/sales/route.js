@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
+import { logActivity } from "@/lib/activity";
 import { cleanText } from "@/lib/secure";
 import { isUuid } from "@/lib/format";
 import { indiaToday } from "@/lib/dates";
@@ -42,7 +43,8 @@ function fields(b, partial) {
 }
 
 export async function POST(req) {
-  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const actor = await isPlatformAdmin(req);
+  if (!actor) return fail("Not allowed", 403);
   const b = await req.json().catch(() => null);
   if (!b || typeof b.action !== "string") return fail("Invalid request");
   const db = supabaseAdmin();
@@ -52,7 +54,9 @@ export async function POST(req) {
     const v = Number(b.value);
     if (!["visits_per_week", "clients_target"].includes(b.key) || !Number.isInteger(v) || v < 0 || v > 10000) return fail("Invalid target");
     const { error } = await db.from("admin_settings").upsert({ key: b.key, value: String(v), updated_at: now });
-    return error ? fail("Could not save", 500) : NextResponse.json({ ok: true });
+    if (error) return fail("Could not save", 500);
+    await logActivity(db, actor, { action: "Changed target", type: "setting", name: b.key === "clients_target" ? "Clients goal" : "Visits per week", details: String(v) });
+    return NextResponse.json({ ok: true });
   }
 
   if (b.action === "create") {
@@ -63,18 +67,21 @@ export async function POST(req) {
     const { data, error } = await db.from("prospects").insert(p).select("id").single();
     if (error) return fail("Could not save", 500);
     if (visitedNow) await db.from("prospect_visits").insert({ prospect_id: data.id, note: cleanText(b.visitNote, 500) });
+    await logActivity(db, actor, { action: visitedNow ? "Added shop & logged visit" : "Added shop to visit", type: "prospect", id: data.id, name: p.shop_name });
     return NextResponse.json({ ok: true, id: data.id });
   }
 
   if (!isUuid(b.id)) return fail("Invalid shop");
-  const { data: cur } = await db.from("prospects").select("id, visit_count, status").eq("id", b.id).maybeSingle();
+  const { data: cur } = await db.from("prospects").select("id, shop_name, visit_count, status").eq("id", b.id).maybeSingle();
   if (!cur) return fail("Not found", 404);
 
   if (b.action === "update") {
     const p = fields(b, true);
     if (typeof p === "string") return fail(p);
     const { error } = await db.from("prospects").update({ ...p, updated_at: now }).eq("id", cur.id);
-    return error ? fail("Could not save", 500) : NextResponse.json({ ok: true });
+    if (error) return fail("Could not save", 500);
+    await logActivity(db, actor, { action: "Edited prospect", type: "prospect", id: cur.id, name: cur.shop_name, details: p.status && p.status !== cur.status ? `status: ${cur.status} → ${p.status}` : "" });
+    return NextResponse.json({ ok: true });
   }
   if (b.action === "logVisit") {
     const day = b.visitedOn && isDate(b.visitedOn) ? b.visitedOn : indiaToday();
@@ -85,11 +92,14 @@ export async function POST(req) {
     if (b.nextFollowUp !== undefined) { if (b.nextFollowUp && !isDate(b.nextFollowUp)) return fail("Invalid follow-up date"); patch.next_follow_up = b.nextFollowUp || null; }
     if (b.status && keys(PROSPECT_STATUSES).includes(b.status)) patch.status = b.status;
     await db.from("prospects").update(patch).eq("id", cur.id);
+    await logActivity(db, actor, { action: "Logged visit", type: "prospect", id: cur.id, name: cur.shop_name, details: cleanText(b.note, 200) });
     return NextResponse.json({ ok: true });
   }
   if (b.action === "delete") {
     const { error } = await db.from("prospects").delete().eq("id", cur.id);
-    return error ? fail("Could not delete", 500) : NextResponse.json({ ok: true });
+    if (error) return fail("Could not delete", 500);
+    await logActivity(db, actor, { action: "Deleted prospect", type: "prospect", id: cur.id, name: cur.shop_name });
+    return NextResponse.json({ ok: true });
   }
   return fail("Unknown action");
 }

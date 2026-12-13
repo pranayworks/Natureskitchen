@@ -1,0 +1,72 @@
+import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { safeEqual } from "@/lib/secure";
+import { indiaToday } from "@/lib/dates";
+import { renewalsDue, whenText, niceDate } from "@/lib/renewal";
+import { sendRenewal } from "@/lib/renewalSend";
+import { logActivity } from "@/lib/activity";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// Every morning at 10:00 India time (see vercel.json):
+// 1) WhatsApps each client whose plan ends within 3 days (once per plan end date), if the WhatsApp API is set up.
+// 2) Emails the team a list of plans ending soon or already ended, if Resend is set up.
+export async function GET(req) {
+  const secret = process.env.CRON_SECRET;
+  const given = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!secret || !safeEqual(given, secret)) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
+
+  const db = supabaseAdmin();
+  const today = indiaToday();
+  const { data, error } = await db.from("shops")
+    .select("id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, renewal_reminded_for")
+    .not("paid_until", "is", null).limit(5000);
+  if (error) return NextResponse.json({ error: "Could not load clients" }, { status: 500 });
+
+  const due = renewalsDue(data || [], today);
+  const result = { today, due: due.length, sent: 0, failed: 0, skipped: 0, emailed: false };
+  for (const s of due) {
+    if (s.reminded || s.days_left < 0 || !s.owner_phone) { result.skipped += 1; continue; }
+    const out = await sendRenewal(s);
+    if (out.sent) {
+      result.sent += 1;
+      s.reminded = true; s.autoSent = true;
+      await db.from("shops").update({ renewal_reminded_for: s.paid_until, renewal_reminded_at: new Date().toISOString(), renewal_reminded_by: "Automatic" }).eq("id", s.id);
+      await logActivity(db, null, { action: "Sent renewal reminder", type: "client", id: s.id, name: s.name, details: "Automatic WhatsApp" });
+    } else if (out.error === "not configured") {
+      result.skipped += 1;
+    } else {
+      result.failed += 1;
+      console.error("renewal reminder failed", s.id, out.status, out.error);
+    }
+  }
+
+  if (due.length && process.env.RESEND_API_KEY && process.env.LEAD_NOTIFY_EMAIL) {
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
+    const rows = due.map((s) => `<tr>
+      <td style="padding:8px 10px;border-bottom:1px solid #eee"><strong>${esc(s.name)}</strong><br><span style="color:#777">${esc(s.area || "")}</span></td>
+      <td style="padding:8px 10px;border-bottom:1px solid #eee;color:${s.days_left < 0 ? "#b91c1c" : "#92400e"}">${esc(whenText(s.days_left))}<br><span style="color:#777">${esc(niceDate(s.paid_until))}</span></td>
+      <td style="padding:8px 10px;border-bottom:1px solid #eee">${s.plan_amount ? `₹${Number(s.plan_amount).toLocaleString("en-IN")}` : "—"}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #eee">${s.autoSent ? "✅ WhatsApp sent today" : s.reminded ? "Reminded earlier" : "⚠️ Not reminded yet"}</td></tr>`).join("");
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `renewals-${today}` },
+        body: JSON.stringify({
+          from: process.env.LEAD_FROM_EMAIL || "Paytoken <onboarding@resend.dev>",
+          to: [process.env.LEAD_NOTIFY_EMAIL],
+          subject: `🔔 ${due.length} client plan${due.length === 1 ? "" : "s"} to renew (${niceDate(today)})`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto"><h2 style="margin:0 0 12px">Plans to renew</h2>
+            <table style="border-collapse:collapse;width:100%;font-size:14px">${rows}</table>
+            <p><a href="${esc(site)}/admin/clients" style="display:inline-block;background:#c8102e;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px">Open Clients</a></p></div>`,
+        }),
+        signal: AbortSignal.timeout(6000),
+      });
+      result.emailed = res.ok;
+    } catch { /* the popup in the console still shows them */ }
+  }
+  return NextResponse.json(result);
+}

@@ -1,0 +1,108 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { BellRing, MessageCircle, Send, IndianRupee, X, CheckCircle2 } from "lucide-react";
+import { useAdminApi } from "./useAdminApi";
+import { waTo } from "./welcome";
+import { Badge } from "./ui";
+import { renewalMessage, whenText, niceDate } from "@/lib/renewal";
+import { rupees } from "@/lib/format";
+
+const KEY = "pt_renewal_snooze";
+
+// Popup on every team page: clients whose plan ends within 3 days or has ended.
+// One tap opens WhatsApp with the reminder written; "Later" hides it until tomorrow
+// (it comes back sooner if a new client joins the list).
+export default function RenewalAlert() {
+  const api = useAdminApi("/api/admin/renewals");
+  const clientsApi = useAdminApi("/api/admin/clients");
+  const [d, setD] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
+
+  const load = useCallback(async () => {
+    const r = await api("GET");
+    if (!r.ok) return;
+    setD(r);
+    const pending = r.clients.filter((c) => !c.reminded);
+    let snooze = {};
+    try { snooze = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { /* ignore */ }
+    const snoozedAll = snooze.day === r.today && pending.every((c) => (snooze.ids || []).includes(c.id));
+    if (pending.length && !snoozedAll) setOpen(true);
+  }, [api]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("pt:renewals", show);
+    return () => window.removeEventListener("pt:renewals", show);
+  }, []);
+
+  if (!d || !d.clients.length) return null;
+  const pending = d.clients.filter((c) => !c.reminded);
+
+  const later = () => {
+    try { localStorage.setItem(KEY, JSON.stringify({ day: d.today, ids: pending.map((c) => c.id) })); } catch { /* ignore */ }
+    setOpen(false);
+  };
+  const sendByPhone = async (c) => {
+    window.open(waTo(c.owner_phone, renewalMessage(c, d.contact)), "_blank", "noopener");
+    setBusy(c.id);
+    await clientsApi("POST", { shopId: c.id, action: "reminded" });
+    setBusy("");
+    load();
+  };
+  const sendByApi = async (c) => {
+    setBusy(c.id);
+    const r = await clientsApi("POST", { shopId: c.id, action: "sendReminder" });
+    setBusy("");
+    setNote(r.ok ? `Reminder sent to ${c.name} on WhatsApp.` : r.error);
+    load();
+  };
+
+  return (
+    <>
+      <button type="button" className="ad-icon-btn ad-bell" aria-label={`${d.clients.length} plans to renew`} onClick={() => setOpen(true)}>
+        <BellRing size={18} />{pending.length > 0 && <span>{pending.length}</span>}
+      </button>
+      {open && (
+        <div className="ad-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="renew-title">
+          <div className="ad-modal">
+            <div className="ad-modal-head">
+              <BellRing size={20} />
+              <div>
+                <h2 id="renew-title">Plans ending soon</h2>
+                <p>{pending.length ? `${pending.length} client${pending.length === 1 ? "" : "s"} not reminded yet. Send them a WhatsApp reminder.` : "Everyone here has been reminded."}</p>
+              </div>
+              <button type="button" className="ad-icon-btn" aria-label="Close" onClick={() => setOpen(false)}><X size={18} /></button>
+            </div>
+            {note && <div className="ad-notice tone-info" style={{ margin: "0 18px" }}>{note}</div>}
+            <ul className="ad-list ad-modal-list">
+              {d.clients.map((c) => (
+                <li key={c.id}>
+                  <span style={{ minWidth: 0 }}>
+                    <strong>{c.name}</strong>
+                    <span className="ad-muted" style={{ display: "block", fontSize: 13 }}>
+                      <Badge tone={c.days_left < 0 ? "red" : "amber"}>{whenText(c.days_left)}</Badge> {niceDate(c.paid_until)}{c.plan_amount ? ` · ${rupees(c.plan_amount)}` : ""}
+                    </span>
+                    {c.reminded && <span className="ad-ok-line"><CheckCircle2 size={13} /> Reminded {c.renewal_reminded_at ? new Date(c.renewal_reminded_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : ""}{c.renewal_reminded_by ? ` · ${c.renewal_reminded_by}` : ""}</span>}
+                    {!c.owner_phone && <span className="ad-muted" style={{ display: "block", fontSize: 12 }}>No WhatsApp number saved. Add it in Clients → Edit.</span>}
+                  </span>
+                  <span className="ad-actions" style={{ justifyContent: "flex-end" }}>
+                    <button className="ad-btn small whatsapp" disabled={busy === c.id} onClick={() => sendByPhone(c)}><MessageCircle size={14} /> {c.reminded ? "Again" : "WhatsApp"}</button>
+                    {d.whatsappApi && c.owner_phone && !c.reminded && <button className="ad-btn small" disabled={busy === c.id} onClick={() => sendByApi(c)}><Send size={14} /> Auto-send</button>}
+                    <Link className="ad-btn small success" href={`/admin/clients?pay=${c.id}`} onClick={() => setOpen(false)}><IndianRupee size={14} /> Paid</Link>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="ad-modal-foot">
+              <span className="ad-muted" style={{ fontSize: 12 }}>{d.whatsappApi ? "Reminders also go out automatically at 10 am, 3 days before." : "Tip: once WhatsApp Business API is set up, reminders go out automatically 3 days before."}</span>
+              <button className="ad-btn" onClick={later}>Remind me later</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

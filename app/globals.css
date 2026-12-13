@@ -386,3 +386,25 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .kot-cash strong { font-size: 16px; }
 .btn-cash { background: #f5b301; color: #2b1d00; font-weight: 800; border: 0; border-radius: 12px; }
 .btn-cash:disabled { opacity: .6; }
+/* Team console: renewal popup */
+.ad-bell { position: relative; }
+.ad-bell span { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ad-accent); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.ad-modal-wrap { position: fixed; inset: 0; z-index: 80; background: rgba(17, 24, 39, .45); display: grid; place-items: center; padding: 16px; }
+.ad-modal { background: var(--ad-card); border-radius: 14px; width: min(640px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.25); overflow: hidden; }
+.ad-modal-head { display: flex; gap: 12px; align-items: flex-start; padding: 18px; border-bottom: 1px solid var(--ad-line); color: var(--ad-accent); }
+.ad-modal-head > div { flex: 1; color: var(--ad-ink); }
+.ad-modal-head h2 { margin: 0; font-size: 18px; }
+.ad-modal-head p { margin: 2px 0 0; color: var(--ad-mute); font-size: 14px; }
+.ad-modal-list { overflow-y: auto; margin: 0; }
+.ad-modal-list li { gap: 10px; flex-wrap: wrap; }
+.ad-modal-foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 18px; border-top: 1px solid var(--ad-line); background: var(--ad-soft); }
+.ad-ok-line { display: flex; align-items: center; gap: 4px; color: var(--ad-green); font-size: 12px; margin-top: 2px; }
+/* Team console: client sales */
+.ad-usage { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; color: var(--ad-mute); padding: 8px 10px; background: var(--ad-soft); border-radius: 8px; }
+.ad-usage b { color: var(--ad-ink); }
+.ad-spark { display: inline-flex; align-items: flex-end; gap: 2px; height: 24px; }
+.ad-spark i { width: 5px; background: #93c5fd; border-radius: 1px; min-height: 2px; }
+.ad-spark i.zero { background: #e5e7eb; }
+.ad-trend.up { color: var(--ad-green); font-weight: 600; }
+.ad-trend.down { color: #b91c1c; font-weight: 600; }
+.ad-select { min-height: 36px; border: 1px solid var(--ad-line); border-radius: 8px; padding: 0 10px; background: var(--ad-card); font-size: 14px; }

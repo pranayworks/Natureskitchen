@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Store, IndianRupee, AlertTriangle, Inbox, Footprints, CalendarClock, Megaphone, Target, ArrowRight, Phone, Wallet } from "lucide-react";
+import { Store, IndianRupee, AlertTriangle, Inbox, Footprints, CalendarClock, Megaphone, Target, ArrowRight, Phone, Wallet, ListChecks, BellRing, MessageCircle, MoonStar, CheckCircle2 } from "lucide-react";
+import { waTo } from "@/components/admin/welcome";
+import { whenText, checkInMessage } from "@/lib/renewal";
 import AdminShell from "@/components/admin/AdminShell";
 import { Stat, Panel, Empty, Progress, Notice, Badge } from "@/components/admin/ui";
 import { useAdminApi } from "@/components/admin/useAdminApi";
@@ -33,10 +35,12 @@ export default function Overview() {
         <>
           <div className="ad-stats">
             <Stat icon={Store} label="Active clients" value={d.clients.active} hint={d.clients.target ? `Goal: ${d.clients.target} · ${d.clients.total} shops in total` : `${d.clients.total} shops in total`} tone="green" />
-            <Stat icon={IndianRupee} label="Monthly plan value" value={rupees(d.clients.planValue)} hint={`${rupees(d.clients.receivedThisMonth)} received this month`} />
+            <Stat icon={IndianRupee} label="Monthly plan value" value={rupees(d.clients.planValue)} hint={`${rupees(d.clients.receivedThisMonth)} received · ${rupees(d.clients.renewThisMonth || 0)} more due this month`} />
             <Stat icon={AlertTriangle} label="Overdue clients" value={d.clients.overdue} hint={`${d.clients.dueSoon} renew within 5 days · ${d.clients.paused} paused`} tone={d.clients.overdue ? "red" : undefined} />
             <Stat icon={Inbox} label="New demo requests" value={d.leads.newCount} hint={`${d.leads.thisMonth} this month`} tone="blue" />
           </div>
+
+          <ToDo d={d} />
 
           <div className="ad-grid-2">
             <Panel title="Field visits this week" icon={Footprints} actions={<Link className="ad-btn small" href="/admin/visits">Open <ArrowRight size={14} /></Link>}>
@@ -87,5 +91,49 @@ export default function Overview() {
         </>
       )}
     </AdminShell>
+  );
+}
+
+// One list of what the team should do today: renewals, shops that stopped using Paytoken, follow-ups and new demo requests.
+function ToDo({ d }) {
+  const renewals = d.clients.renewals || [];
+  const idle = d.clients.idle || [];
+  const follow = d.visits.dueToday || [];
+  const fresh = d.leads.recent.filter((l) => l.status === "new");
+  const total = renewals.filter((r) => !r.reminded).length + idle.length + follow.length + fresh.length;
+  return (
+    <Panel title={`Today's to-do${total ? ` (${total})` : ""}`} icon={ListChecks}>
+      {total === 0 && renewals.length === 0 ? <Empty icon={CheckCircle2} title="All done">No renewals, idle shops, follow-ups or new demo requests need you today.</Empty> : (
+        <ul className="ad-list" style={{ margin: "-14px -16px" }}>
+          {renewals.map((c) => (
+            <li key={`r${c.id}`}>
+              <span><BellRing size={14} style={{ color: "#b45309", verticalAlign: -2 }} /> <strong>Renewal: {c.name}</strong><br />
+                <span className="ad-muted" style={{ fontSize: 13 }}><Badge tone={c.days_left < 0 ? "red" : "amber"}>{whenText(c.days_left)}</Badge> {c.plan_amount ? rupees(c.plan_amount) : ""} {c.reminded ? "· reminded ✓" : "· not reminded"}</span></span>
+              <button className="ad-btn small whatsapp" onClick={() => window.dispatchEvent(new Event("pt:renewals"))}><MessageCircle size={14} /> Remind</button>
+            </li>
+          ))}
+          {idle.map((s) => (
+            <li key={`i${s.id}`}>
+              <span><MoonStar size={14} style={{ color: "#6b7280", verticalAlign: -2 }} /> <strong>Not using: {s.name}</strong><br />
+                <span className="ad-muted" style={{ fontSize: 13 }}>{s.idle_days === null ? "No QR orders yet" : `No QR orders for ${s.idle_days} days`}{s.area ? ` · ${s.area}` : ""}</span></span>
+              {s.owner_phone ? <a className="ad-btn small whatsapp" href={waTo(s.owner_phone, checkInMessage(s, s.idle_days))} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Check in</a>
+                : <Link className="ad-btn small" href="/admin/clients">Open</Link>}
+            </li>
+          ))}
+          {follow.map((p) => (
+            <li key={`f${p.id}`}>
+              <span><Footprints size={14} style={{ verticalAlign: -2 }} /> <strong>Follow up: {p.shop_name}</strong><br /><span className="ad-muted" style={{ fontSize: 13 }}>{p.area || "—"} · {p.next_follow_up < d.today ? `late since ${fmt(p.next_follow_up)}` : "today"}</span></span>
+              {p.phone ? <a className="ad-btn small" href={`tel:+91${p.phone}`}><Phone size={14} /> Call</a> : <Link className="ad-btn small" href="/admin/visits">Open</Link>}
+            </li>
+          ))}
+          {fresh.map((l) => (
+            <li key={`l${l.id}`}>
+              <span><Inbox size={14} style={{ verticalAlign: -2 }} /> <strong>New demo request: {l.shop_name}</strong><br /><span className="ad-muted" style={{ fontSize: 13 }}>{l.name}{l.area ? ` · ${l.area}` : ""}</span></span>
+              <a className="ad-btn small" href={`tel:+91${l.phone}`}><Phone size={14} /> Call</a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }

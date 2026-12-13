@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { cleanText } from "@/lib/secure";
 import { isPlatformAdmin } from "@/lib/admin";
+import { logActivity } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -18,7 +19,8 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const actor = await isPlatformAdmin(req);
+  if (!actor) return fail("Not allowed", 403);
   const b = await req.json().catch(() => ({}));
   const row = {
     person_name: cleanText(b.personName, 60),
@@ -33,11 +35,13 @@ export async function POST(req) {
   const { data, error } = await supabaseAdmin().from("testimonials").insert(row).select("id").single();
   if (error) return fail("Could not save", 500);
   refreshSite();
+  await logActivity(supabaseAdmin(), actor, { action: "Added testimonial", type: "testimonial", id: data?.id, name: `${row.person_name}, ${row.shop_name}` });
   return NextResponse.json({ ok: true, id: data?.id });
 }
 
 export async function PATCH(req) {
-  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const actor = await isPlatformAdmin(req);
+  if (!actor) return fail("Not allowed", 403);
   const b = await req.json().catch(() => ({}));
   if (typeof b.id !== "string") return fail("Invalid update");
   const patch = {};
@@ -47,15 +51,18 @@ export async function PATCH(req) {
   const { error } = await supabaseAdmin().from("testimonials").update(patch).eq("id", b.id);
   if (error) return fail("Could not update", 500);
   refreshSite();
+  if (typeof patch.approved === "boolean") await logActivity(supabaseAdmin(), actor, { action: patch.approved ? "Showed testimonial" : "Hid testimonial", type: "testimonial", id: b.id });
   return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(req) {
-  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const actor = await isPlatformAdmin(req);
+  if (!actor) return fail("Not allowed", 403);
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return fail("Invalid");
   const { error } = await supabaseAdmin().from("testimonials").delete().eq("id", id);
   if (error) return fail("Could not delete", 500);
   refreshSite();
+  await logActivity(supabaseAdmin(), actor, { action: "Deleted testimonial", type: "testimonial", id });
   return NextResponse.json({ ok: true });
 }

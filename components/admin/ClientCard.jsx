@@ -1,12 +1,15 @@
 "use client";
-import { useState } from "react";
-import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp } from "lucide-react";
+import { useEffect, useState } from "react";
+import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown } from "lucide-react";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
 import { planState, indiaToday } from "@/lib/dates";
 import { rupees } from "@/lib/format";
 import { slugify } from "@/lib/slug";
 import { Badge } from "./ui";
 import { welcomeMessage, waTo } from "./welcome";
+import { getInvoice } from "./invoice";
+import { useAdminApi } from "./useAdminApi";
+import { daysLeft, renewalMessage, checkInMessage, idleDays, invoiceNo, whenText } from "@/lib/renewal";
 
 const fmtDate = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 export const STATE = {
@@ -14,9 +17,36 @@ export const STATE = {
 };
 export const clientState = (c) => (c.suspended ? "paused" : planState(c.paid_until));
 
+// "Not using": a running client with no real QR order for 3+ days (or none at all after its first 3 days).
+export function idleInfo(c) {
+  if (c.suspended || !c.usage) return null;
+  const idle = idleDays(c.usage.last_order_at);
+  const ageDays = (Date.now() - Date.parse(c.created_at)) / 86400000;
+  if (idle === null) return ageDays >= 3 ? { days: null } : null;
+  return idle >= 3 ? { days: idle } : null;
+}
+
+function Usage({ u }) {
+  if (!u) return null;
+  const max = Math.max(1, ...(u.daily || []));
+  const diff = u.orders_7 - u.orders_prev_7;
+  const last = u.last_order_at ? new Date(u.last_order_at) : null;
+  return (
+    <div className="ad-usage">
+      <span><b>{u.orders_7}</b> orders · <b>{rupees(u.revenue_7)}</b> last 7 days</span>
+      {(u.orders_7 > 0 || u.orders_prev_7 > 0) && (
+        <span className={`ad-trend ${diff >= 0 ? "up" : "down"}`}>{diff >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />} {diff >= 0 ? "+" : ""}{diff} vs week before</span>
+      )}
+      <span>{rupees(u.revenue_30)} in 30 days</span>
+      <span title="QR orders per day, last 14 days" className="ad-spark" aria-hidden="true">{(u.daily || []).map((n, i) => <i key={i} className={n ? "" : "zero"} style={{ height: `${Math.max(8, (n / max) * 100)}%` }} />)}</span>
+      <span>Last order: {last ? last.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "never"}</span>
+    </div>
+  );
+}
+
 // One client: plan, payments, links, pause/resume, edit and the shop's bank payout.
-export default function ClientCard({ c, api, reload, cashfree, notify }) {
-  const [panel, setPanel] = useState(""); // "" | pay | edit | bank | history
+export default function ClientCard({ c, api, reload, cashfree, notify, startPanel = "", contact = "" }) {
+  const [panel, setPanel] = useState(startPanel); // "" | pay | edit | bank | history | log
   const [busy, setBusy] = useState(false);
   const state = clientState(c);
   const base = (process.env.NEXT_PUBLIC_SITE_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "");
@@ -40,6 +70,17 @@ export default function ClientCard({ c, api, reload, cashfree, notify }) {
     notify({ tone: "ok", text: `New login link for ${c.name} opened in WhatsApp.` });
   };
 
+  const remind = async () => {
+    window.open(waTo(c.owner_phone, renewalMessage(c, contact)), "_blank", "noopener");
+    await act({ action: "reminded" }, () => `Reminder for ${c.name} marked as sent.`);
+  };
+  const invoice = async (p, share) => {
+    try { await getInvoice(p.id, { share }); } catch (e) { notify({ tone: "error", text: e.message }); }
+  };
+  const days = daysLeft(c.paid_until);
+  const remindedNow = c.renewal_reminded_for && c.renewal_reminded_for === c.paid_until;
+  const idle = idleInfo(c);
+
   const [label, tone] = STATE[state];
   return (
     <div className="ad-row">
@@ -55,6 +96,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify }) {
         </div>
         <div className="ad-actions">
           <Badge tone={c.payment_mode === "test" ? "gray" : "blue"}>{c.payment_mode === "test" ? "Test payments" : "Live payments"}</Badge>
+          {idle && <Badge tone="red">{idle.days === null ? "No QR orders yet" : `Not used for ${idle.days} days`}</Badge>}
           <Badge tone={tone}>{label}</Badge>
         </div>
       </div>
@@ -66,6 +108,13 @@ export default function ClientCard({ c, api, reload, cashfree, notify }) {
         <div><dt>Customer money goes to</dt><dd>{c.cf_vendor_id ? `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}%` : "Paytoken account"}</dd></div>
         <div><dt>Short link</dt><dd><a href={menuUrl} target="_blank" rel="noreferrer">{menuUrl.replace(/^https?:\/\//, "")}</a></dd></div>
       </dl>
+      <Usage u={c.usage} />
+      {(state === "due" || state === "overdue") && (
+        <div className="ad-notice tone-warn" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ flex: 1 }}>Plan {whenText(days)}. {remindedNow ? `Reminded ${new Date(c.renewal_reminded_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} (${c.renewal_reminded_by}).` : "Not reminded yet."}</span>
+          {c.owner_phone && <button className="ad-btn small whatsapp" disabled={busy} onClick={remind}><BellRing size={14} /> Send reminder</button>}
+        </div>
+      )}
       {c.admin_note && <p className="ad-muted" style={{ margin: 0, fontSize: 14 }}>{c.admin_note}</p>}
 
       <div className="ad-actions">
@@ -77,30 +126,38 @@ export default function ClientCard({ c, api, reload, cashfree, notify }) {
         <button className="ad-btn small" onClick={() => toggle("edit")}><Pencil size={14} /> Edit</button>
         <button className="ad-btn small" onClick={() => toggle("bank")}><Landmark size={14} /> Payout account</button>
         <a className="ad-btn small" href={menuUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Menu</a>
-        {c.owner_phone && <a className="ad-btn small whatsapp" href={waTo(c.owner_phone, `Hi ${c.name}, this is Paytoken.`)} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}
-        {c.payments.length > 0 && <button className="ad-btn small" onClick={() => toggle("history")}>{panel === "history" ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Payments ({c.payments.length})</button>}
+        {c.owner_phone && <a className="ad-btn small whatsapp" href={waTo(c.owner_phone, idle ? checkInMessage(c, idle.days) : `Hi ${c.name}, this is Paytoken.`)} target="_blank" rel="noreferrer"><MessageCircle size={14} /> {idle ? "Check in" : "WhatsApp"}</a>}
+          {c.payments.length > 0 && <button className="ad-btn small" onClick={() => toggle("history")}>{panel === "history" ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Payments &amp; invoices ({c.payments.length})</button>}
+        <button className="ad-btn small" onClick={() => toggle("log")}><History size={14} /> History</button>
       </div>
 
-      {panel === "pay" && <PaymentPanel c={c} act={act} busy={busy} close={() => setPanel("")} />}
+      {panel === "pay" && <PaymentPanel c={c} act={act} busy={busy} close={() => setPanel("")} invoice={invoice} />}
+      {panel === "log" && <ClientLog id={c.id} />}
       {panel === "edit" && <EditPanel c={c} act={act} busy={busy} close={() => setPanel("")} />}
       {panel === "bank" && <BankPanel c={c} act={act} busy={busy} cashfree={cashfree} />}
       {panel === "history" && (
         <div className="ad-sub-panel" style={{ padding: 0 }}>
-          <table className="ad-table"><thead><tr><th>Date</th><th>Method</th><th>Note</th><th className="num">Amount</th></tr></thead>
-            <tbody>{c.payments.map((p) => <tr key={p.id}><td>{fmtDate(p.paid_on)}</td><td>{p.method}</td><td className="ad-muted">{p.note || "—"}</td><td className="num">{rupees(p.amount)}</td></tr>)}</tbody></table>
+          <table className="ad-table"><thead><tr><th>Invoice</th><th>Date</th><th>Method</th><th>Note</th><th className="num">Amount</th><th></th></tr></thead>
+            <tbody>{c.payments.map((p) => (
+              <tr key={p.id}><td>{p.invoice_seq ? invoiceNo(p) : "—"}</td><td>{fmtDate(p.paid_on)}</td><td>{p.method}</td><td className="ad-muted">{p.note || "—"}</td><td className="num">{rupees(p.amount)}</td>
+                <td><span className="ad-actions" style={{ flexWrap: "nowrap" }}>
+                  <button className="ad-btn small" onClick={() => invoice(p, false)} aria-label={`Download invoice for ${fmtDate(p.paid_on)}`}><FileText size={14} /> PDF</button>
+                  <button className="ad-btn small whatsapp" onClick={() => invoice(p, true)} aria-label={`Share invoice for ${fmtDate(p.paid_on)}`}><Share2 size={14} /> Share</button>
+                </span></td></tr>
+            ))}</tbody></table>
         </div>
       )}
     </div>
   );
 }
 
-function PaymentPanel({ c, act, busy, close }) {
+function PaymentPanel({ c, act, busy, close, invoice }) {
   const [f, setF] = useState({ amount: c.plan_amount ? String(c.plan_amount) : "", months: "1", method: "UPI", paidOn: indiaToday(), note: "" });
   const submit = async (e) => {
     e.preventDefault();
     const r = await act({ action: "payment", amount: Number(f.amount), months: Number(f.months), method: f.method, paidOn: f.paidOn, note: f.note },
-      (res) => (res.paidUntil ? `Payment saved. ${c.name} is now paid until ${fmtDate(res.paidUntil)}.` : "Payment saved."));
-    if (r) close();
+      (res) => (res.paidUntil ? `Payment saved. ${c.name} is now paid until ${fmtDate(res.paidUntil)}. Invoice is downloading.` : "Payment saved. Invoice is downloading."));
+    if (r) { close(); if (r.paymentId) invoice({ id: r.paymentId }, true); }
   };
   return (
     <form onSubmit={submit} className="ad-form ad-sub-panel">
@@ -178,6 +235,20 @@ function BankPanel({ c, act, busy, cashfree }) {
         <label>Owner&apos;s phone<input required inputMode="numeric" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
         <div className="ad-form-actions"><button className="ad-btn primary" disabled={busy || !cashfree}><Landmark size={16} /> {c.cf_vendor_id ? "Update account" : "Add account"}</button></div>
       </form>
+    </div>
+  );
+}
+
+function ClientLog({ id }) {
+  const api = useAdminApi(`/api/admin/activity?target=${id}`);
+  const [items, setItems] = useState(null);
+  useEffect(() => { api("GET").then((r) => setItems(r.ok ? r.items : [])); }, [api]);
+  if (!items) return <div className="ad-sub-panel ad-muted">Loading…</div>;
+  if (!items.length) return <div className="ad-sub-panel ad-muted">No changes logged yet. From now on, every pause, edit, payment and reminder shows here.</div>;
+  return (
+    <div className="ad-sub-panel" style={{ padding: 0 }}>
+      <table className="ad-table"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+        <tbody>{items.map((a) => <tr key={a.id}><td style={{ whiteSpace: "nowrap" }}>{new Date(a.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</td><td>{a.actor_email || "—"}</td><td><strong>{a.action}</strong>{a.details ? <span className="ad-muted"> · {a.details}</span> : null}</td></tr>)}</tbody></table>
     </div>
   );
 }

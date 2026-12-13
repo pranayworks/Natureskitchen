@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
+import { logActivity } from "@/lib/activity";
 import { cleanText } from "@/lib/secure";
 import { isUuid } from "@/lib/format";
 import { indiaToday } from "@/lib/dates";
@@ -22,7 +23,8 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const actor = await isPlatformAdmin(req);
+  if (!actor) return fail("Not allowed", 403);
   const b = await req.json().catch(() => null);
   if (!b) return fail("Invalid request");
   const db = supabaseAdmin();
@@ -30,7 +32,9 @@ export async function POST(req) {
   if (b.action === "delete") {
     if (!isUuid(b.id)) return fail("Invalid");
     const { error } = await db.from("marketing_activities").delete().eq("id", b.id);
-    return error ? fail("Could not delete", 500) : NextResponse.json({ ok: true });
+    if (error) return fail("Could not delete", 500);
+    await logActivity(db, actor, { action: "Deleted marketing activity", type: "marketing", id: b.id });
+    return NextResponse.json({ ok: true });
   }
 
   const row = {
@@ -50,8 +54,12 @@ export async function POST(req) {
   if (b.action === "update") {
     if (!isUuid(b.id)) return fail("Invalid");
     const { error } = await db.from("marketing_activities").update(row).eq("id", b.id);
-    return error ? fail("Could not save", 500) : NextResponse.json({ ok: true });
+    if (error) return fail("Could not save", 500);
+    await logActivity(db, actor, { action: "Edited marketing activity", type: "marketing", id: b.id, name: row.title });
+    return NextResponse.json({ ok: true });
   }
   const { error } = await db.from("marketing_activities").insert(row);
-  return error ? fail("Could not save", 500) : NextResponse.json({ ok: true });
+  if (error) return fail("Could not save", 500);
+  await logActivity(db, actor, { action: "Added marketing activity", type: "marketing", name: row.title, details: `₹${row.cost} · ${row.leads} leads` });
+  return NextResponse.json({ ok: true });
 }

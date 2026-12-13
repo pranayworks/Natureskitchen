@@ -2,7 +2,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Store, Inbox, Footprints, Megaphone, Star, LogOut, Menu, X, ExternalLink } from "lucide-react";
+import { LayoutDashboard, Store, Inbox, Footprints, Megaphone, Star, LogOut, Menu, X, ExternalLink, History } from "lucide-react";
+import RenewalAlert from "./RenewalAlert";
 import { useOwner } from "@/components/owner/useOwner";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
@@ -13,6 +14,7 @@ const NAV = [
   ["/admin/visits", "Field visits", Footprints],
   ["/admin/marketing", "Marketing", Megaphone],
   ["/admin/testimonials", "Testimonials", Star],
+  ["/admin/activity", "Activity log", History],
 ];
 
 // Frame for every Paytoken team page: sidebar, top bar and the page title.
@@ -51,6 +53,7 @@ export default function AdminShell({ title, subtitle, actions, children }) {
             {subtitle && <p>{subtitle}</p>}
           </div>
           <div className="ad-top-actions">{actions}</div>
+          <RenewalAlert />
           <div className="ad-user" title={user.email}>{(user.email || "?")[0].toUpperCase()}</div>
         </header>
         <main className="ad-content">{children}</main>
