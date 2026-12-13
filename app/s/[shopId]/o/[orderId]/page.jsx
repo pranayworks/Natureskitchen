@@ -95,7 +95,18 @@ function TokenView({ orderId }) {
       )}
 
       {o.status === "awaiting_payment" && <p style={{ fontWeight: 600 }}>{t.waitingPay}</p>}
-      {o.status === "paid" && !o.ready && <p style={{ fontWeight: 700, fontSize: 18 }} role="status">{t.ahead(o.ahead)}</p>}
+      {o.status === "paid" && !o.ready && (
+        <div role="status" style={{ margin: "10px 0" }}>
+          {o.etaMin && (
+            <div className="eta">
+              <span aria-hidden="true">⏱️</span> {t.eta(o.etaMin)}
+              <div className="eta-bar"><span style={{ width: `${Math.max(8, 100 - Math.min(o.etaMin, 15) * 6)}%` }} /></div>
+            </div>
+          )}
+          <p style={{ fontWeight: 700, fontSize: 18, margin: "8px 0 0" }}>{t.ahead(o.ahead)}</p>
+          {o.etaMin && <p className="muted" style={{ fontSize: 12, margin: "2px 0 0" }}>{t.etaNote}</p>}
+        </div>
+      )}
       {o.status === "paid" && o.ready && <div className="ready-box" role="alert">🔔 {t.readyNow}</div>}
       {o.status === "handed_over" && <p style={{ fontWeight: 700 }}>{t.collected}</p>}
       {o.status === "cancelled" && <p className="err">{t.cancelled}</p>}

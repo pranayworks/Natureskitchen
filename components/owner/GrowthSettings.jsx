@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabaseBrowser";
 export default function GrowthSettings({ shop, items, onChange }) {
   const [url, setUrl] = useState(shop.google_review_url || "");
   const [msg, setMsg] = useState("");
+  const [waPhone, setWaPhone] = useState(shop.summary_phone || "");
   const choices = items.filter((i) => i.available && !i.counter_only && i.price > 0);
 
   const save = async (patch, okText) => {
@@ -33,6 +34,20 @@ export default function GrowthSettings({ shop, items, onChange }) {
           <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://g.page/r/…/review" style={{ flex: "1 1 240px" }} />
           <button className="btn-red">Save</button>
         </div>
+      </form>
+      <form style={{ display: "grid", gap: 6 }} onSubmit={(e) => {
+        e.preventDefault();
+        if (waPhone && !/^[6-9]\d{9}$/.test(waPhone)) return setMsg("Enter a 10-digit WhatsApp number.");
+        save({ summary_phone: waPhone, summary_enabled: !!waPhone }, waPhone ? "Daily summary turned on. Settings saved." : "Daily summary turned off. Settings saved.");
+      }}>
+        <strong>📲 Daily sales summary on WhatsApp</strong>
+        <span className="muted" style={{ fontSize: 14 }}>Every night at about 11 pm: today&apos;s money, orders, top item, busiest hour and how it compares with yesterday.</span>
+        <div className="row">
+          <input type="tel" inputMode="numeric" placeholder="WhatsApp number, e.g. 9876543210" value={waPhone} style={{ flex: "1 1 220px" }}
+            onChange={(e) => setWaPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} aria-label="WhatsApp number for daily summary" />
+          <button className="btn-red">{waPhone ? "Turn on" : "Turn off"}</button>
+        </div>
+        {shop.summary_enabled && <span className="okmsg" style={{ fontSize: 14 }}>✓ On, sending to {shop.summary_phone}</span>}
       </form>
       <label className="row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
         <input type="checkbox" checked={!!shop.show_on_website} style={{ minHeight: 24, width: 24, flex: "none" }}

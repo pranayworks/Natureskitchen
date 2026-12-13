@@ -169,3 +169,6 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .mk-legal h1 { font-size: clamp(30px, 5vw, 42px); margin-bottom: 6px; }
 .mk-legal h2 { font-size: 22px; margin: 26px 0 8px; }
 .mk-legal li { margin-bottom: 6px; }
+.eta { background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-weight: 800; font-size: 20px; }
+.eta-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+.eta-bar span { display: block; height: 100%; background: var(--ok); border-radius: 4px; transition: width .6s ease; }

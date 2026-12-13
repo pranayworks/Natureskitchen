@@ -3,11 +3,12 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { confirmPayment } from "@/lib/payments";
 import { safeEqual } from "@/lib/secure";
+import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
 
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, feedback, shops(name, google_review_url)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, feedback, shops(name, google_review_url)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -30,6 +31,7 @@ export async function GET(req, { params }) {
 
   // How many paid orders before this one are still being prepared.
   let ahead = 0;
+  let etaMin = null;
   if (order.status === "paid" && order.token && !order.ready_at) {
     const { count } = await db
       .from("orders")
@@ -40,12 +42,27 @@ export async function GET(req, { params }) {
       .is("ready_at", null)
       .lt("token", order.token);
     ahead = count || 0;
+
+    // Recent finished orders today, to see how fast this shop is working right now.
+    const { data: done } = await db
+      .from("orders")
+      .select("ready_at, handed_over_at")
+      .eq("shop_id", order.shop_id)
+      .eq("day", order.day)
+      .in("status", ["paid", "handed_over"])
+      .gte("paid_at", new Date(Date.now() - 2 * 3600 * 1000).toISOString())
+      .order("paid_at", { ascending: false })
+      .limit(40);
+    const perOrder = minutesPerOrder((done || []).map((d) => d.ready_at || d.handed_over_at).filter(Boolean));
+    const waitedMin = order.paid_at ? (Date.now() - new Date(order.paid_at).getTime()) / 60000 : 0;
+    etaMin = estimateMinutes({ ahead, perOrder, waitedMin });
   }
 
   const paid = order.status === "paid" || order.status === "handed_over";
   return NextResponse.json({
     ready: !!order.ready_at,
     ahead,
+    etaMin,
     shopId: order.shop_id,
     shopName: order.shops?.name || "",
     reviewUrl: order.shops?.google_review_url || "",

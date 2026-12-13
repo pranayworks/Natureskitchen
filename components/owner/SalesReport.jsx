@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { indiaToday, rupees } from "@/lib/format";
+import { summaryText } from "@/lib/summary";
 
 const change = (now, before) => {
   if (!before) return now ? "new" : "–";
@@ -41,6 +42,11 @@ export default function SalesReport({ shop }) {
   }, [shop.id, day]);
 
   const t = r?.today || { orders: 0, revenue: 0 };
+  const busiest = r?.hours?.length ? [...r.hours].sort((a, b) => b.orders - a.orders || a.hour - b.hour)[0].hour : null;
+  const shareText = r && summaryText({
+    shopName: shop.name, day, orders: t.orders, revenue: t.revenue,
+    cups: r.items.reduce((n, i) => n + i.qty, 0), topItem: r.items[0]?.name, busyHour: busiest, yesterdayRevenue: r.yesterday.revenue,
+  });
   const cards = r && [
     ["Money received", rupees(t.revenue), `${change(t.revenue, r.yesterday.revenue)} vs yesterday · ${change(t.revenue, r.last_week.revenue)} vs last week`],
     ["Orders", t.orders, `Yesterday ${r.yesterday.orders} · Last week ${r.last_week.orders}`],
@@ -61,6 +67,8 @@ export default function SalesReport({ shop }) {
       {!r && !error && <p className="muted">Loading…</p>}
       {r && (
         <>
+          <a className="btn" style={{ background: "#25d366", color: "#08321a", justifySelf: "start" }} target="_blank" rel="noreferrer"
+            href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}>📲 Share this day&apos;s summary on WhatsApp</a>
           <div className="grid">
             {cards.map(([label, value, sub]) => (
               <div key={label} className="card">

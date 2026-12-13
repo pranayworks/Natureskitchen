@@ -164,3 +164,31 @@ npm test                         # cart pricing and validation
 - One PhonePe account per deployment (all shops on `phonepe` mode use the same credentials). For several shops with their own PhonePe accounts, store credentials per shop.
 - The PhonePe integration follows PhonePe's Standard Checkout v2 docs but has not been run against PhonePe's sandbox yet. Test it there before going live, especially the webhook's Authorization header.
 - Staff accounts: each shop currently has one owner login. Share it with counter staff, or add a staff role later.
+
+## Daily WhatsApp summary
+
+Owners turn it on in **Settings → Daily sales summary on WhatsApp** by entering their number.
+Every night at about 11 pm India time, Vercel runs `/api/cron/daily-summary`, which sends each shop
+that had QR orders that day a WhatsApp message. Shops with no orders get nothing (each message costs money).
+The **Sales report** page also has a free **Share on WhatsApp** button that works without any setup.
+
+Setup:
+1. In Meta for Developers, create an app with WhatsApp, add and verify a business phone number,
+   and create a permanent access token (System user). Put it in `WHATSAPP_TOKEN`, and the number's ID in `WHATSAPP_PHONE_NUMBER_ID`.
+2. In WhatsApp Manager → Message templates, create a **Utility** template named `paytoken_daily_summary`, language **English**, body:
+
+   ```
+   Daily sales summary for {{1}} on {{2}}:
+   Sales: ₹{{3}} from {{4}} orders
+   Items sold: {{5}}
+   Top item: {{6}}
+   Busiest hour: {{7}}
+   {{8}}
+   ```
+3. Set `CRON_SECRET` to a long random text in Vercel, then redeploy.
+
+## Wait timer
+
+The customer's token page shows "Ready in about N min". It is worked out from how quickly the shop
+finished its recent orders today (the median time between orders being marked Ready or handed over),
+multiplied by the orders ahead. Until a shop has a few finished orders it assumes 1.5 minutes per order.
