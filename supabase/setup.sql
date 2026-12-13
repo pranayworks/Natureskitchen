@@ -1,0 +1,531 @@
+-- Paytoken: complete database setup for a NEW Supabase project.
+-- Paste all of this into Supabase → SQL Editor → New query → Run. Safe to run once on an empty project.
+-- Built from supabase/schema.sql + supabase/migrations/*.sql (in order).
+
+-- Paytoken database schema for Supabase (Postgres).
+-- Run this once in Supabase: SQL Editor -> New query -> paste -> Run.
+
+create extension if not exists pgcrypto;
+
+-- India business day. Tokens restart from 1 every day.
+create or replace function public.india_today() returns date
+language sql stable set search_path = public as $$
+  select (now() at time zone 'Asia/Kolkata')::date
+$$;
+
+-- ---------- Tables ----------
+
+create table if not exists public.shops (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  area text not null default '',
+  payment_mode text not null default 'test' check (payment_mode in ('test', 'phonepe')),
+  accepting_orders boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.menu_items (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  category text not null default 'Other',
+  price integer not null default 0 check (price >= 0 and price <= 100000), -- rupees
+  available boolean not null default true,
+  counter_only boolean not null default false, -- shown but paid at the counter (e.g. cigarettes)
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists menu_items_shop_idx on public.menu_items (shop_id, sort_order);
+
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  day date not null default public.india_today(),
+  token integer,
+  items jsonb not null,               -- [{item_id, name, qty, price}]
+  amount integer not null check (amount > 0), -- rupees
+  status text not null default 'awaiting_payment'
+    check (status in ('awaiting_payment', 'paid', 'handed_over', 'cancelled')),
+  payment_mode text not null default 'test' check (payment_mode in ('test', 'phonepe')),
+  payment_ref text,
+  access_code text not null default encode(extensions.gen_random_bytes(18), 'hex'),
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  handed_over_at timestamptz,
+  unique (shop_id, day, token)
+);
+create index if not exists orders_shop_day_idx on public.orders (shop_id, day, status);
+
+create table if not exists public.token_counters (
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  day date not null,
+  last_token integer not null default 0,
+  primary key (shop_id, day)
+);
+
+-- ---------- Row level security ----------
+-- Shop owners manage their own data from the dashboard.
+-- Customers never touch tables directly: the server uses the service role key.
+
+alter table public.shops enable row level security;
+alter table public.menu_items enable row level security;
+alter table public.orders enable row level security;
+alter table public.token_counters enable row level security;
+
+drop policy if exists "owner manages shop" on public.shops;
+create policy "owner manages shop" on public.shops
+  for all to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+
+drop policy if exists "owner manages menu" on public.menu_items;
+create policy "owner manages menu" on public.menu_items
+  for all to authenticated
+  using (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = (select auth.uid())))
+  with check (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = (select auth.uid())));
+
+-- Owners can see their orders. Changes go through hand_over() below.
+drop policy if exists "owner reads orders" on public.orders;
+create policy "owner reads orders" on public.orders
+  for select to authenticated
+  using (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = (select auth.uid())));
+
+-- Owners may not switch a shop to live payments themselves from the browser;
+-- payment_mode is changed by the operator in the Supabase table editor.
+create or replace function public.protect_payment_mode() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if auth.role() = 'authenticated' then
+    if tg_op = 'INSERT' then
+      new.payment_mode := 'test';
+    elsif new.payment_mode is distinct from old.payment_mode then
+      new.payment_mode := old.payment_mode;
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists shops_protect_payment_mode on public.shops;
+create trigger shops_protect_payment_mode before insert or update on public.shops
+  for each row execute function public.protect_payment_mode();
+
+-- ---------- Payment: mark paid and give the next token (server only) ----------
+
+create or replace function public.mark_order_paid(p_order_id uuid, p_mode text, p_ref text)
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+  t integer;
+begin
+  select * into o from public.orders where id = p_order_id for update;
+  if not found then
+    raise exception 'order not found';
+  end if;
+  if o.status <> 'awaiting_payment' then
+    return o.token; -- already paid: do nothing, return the existing token
+  end if;
+
+  insert into public.token_counters (shop_id, day, last_token)
+  values (o.shop_id, o.day, 1)
+  on conflict (shop_id, day) do update set last_token = token_counters.last_token + 1
+  returning last_token into t;
+
+  update public.orders
+     set status = 'paid', token = t, payment_mode = p_mode, payment_ref = p_ref, paid_at = now()
+   where id = p_order_id;
+  return t;
+end $$;
+
+revoke all on function public.mark_order_paid(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.mark_order_paid(uuid, text, text) to service_role;
+
+-- ---------- Counter: match a token and hand over (shop owner) ----------
+
+create or replace function public.hand_over(p_shop_id uuid, p_token integer)
+returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+begin
+  if not exists (select 1 from public.shops where id = p_shop_id and owner_id = auth.uid()) then
+    raise exception 'not your shop';
+  end if;
+
+  select * into o from public.orders
+   where shop_id = p_shop_id and day = public.india_today() and token = p_token
+   for update;
+
+  if not found then
+    return json_build_object('ok', false, 'message', format('Token #%s has no paid order today. Do not hand over.', p_token));
+  end if;
+  if o.status = 'handed_over' then
+    return json_build_object('ok', false, 'message', format('Token #%s was already handed over.', p_token));
+  end if;
+  if o.status <> 'paid' then
+    return json_build_object('ok', false, 'message', format('Token #%s is not paid.', p_token));
+  end if;
+
+  update public.orders set status = 'handed_over', handed_over_at = now() where id = o.id;
+  return json_build_object('ok', true, 'message', format('Matched. Token #%s handed over.', p_token), 'items', o.items);
+end $$;
+
+revoke all on function public.hand_over(uuid, integer) from public, anon;
+grant execute on function public.hand_over(uuid, integer) to authenticated;
+
+-- ---------- Live updates for the KOT screen ----------
+do $$
+begin
+  alter publication supabase_realtime add table public.orders;
+exception when duplicate_object then null;
+end $$;
+
+-- ---------- Table access ----------
+-- Some Supabase projects don't expose new tables automatically, so grant exactly what each role needs.
+grant select, insert, update, delete on public.shops, public.menu_items, public.orders, public.token_counters to service_role;
+grant select, insert, update, delete on public.shops, public.menu_items to authenticated;
+grant select on public.orders to authenticated;
+revoke truncate, trigger, references on public.shops, public.menu_items, public.orders, public.token_counters from anon, authenticated;
+revoke all on public.token_counters from anon, authenticated;
+revoke all on public.shops, public.menu_items, public.orders from anon;
+
+-- ---------- Order ready (staff tap "Ready", customer's phone buzzes) ----------
+alter table public.orders add column if not exists ready_at timestamptz;
+
+create or replace function public.mark_ready(p_shop_id uuid, p_token integer)
+returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+begin
+  if not exists (select 1 from public.shops where id = p_shop_id and owner_id = auth.uid()) then
+    raise exception 'not your shop';
+  end if;
+  select * into o from public.orders
+   where shop_id = p_shop_id and day = public.india_today() and token = p_token
+   for update;
+  if not found or o.status <> 'paid' then
+    return json_build_object('ok', false, 'message', format('Token #%s is not a pending paid order.', p_token));
+  end if;
+  update public.orders set ready_at = coalesce(ready_at, now()) where id = o.id;
+  return json_build_object('ok', true, 'message', format('Token #%s marked ready.', p_token));
+end $$;
+revoke all on function public.mark_ready(uuid, integer) from public, anon;
+grant execute on function public.mark_ready(uuid, integer) to authenticated;
+
+-- ---------- Cashfree as a payment option ----------
+alter table public.shops drop constraint if exists shops_payment_mode_check;
+alter table public.shops add constraint shops_payment_mode_check check (payment_mode in ('test', 'phonepe', 'cashfree'));
+alter table public.orders drop constraint if exists orders_payment_mode_check;
+alter table public.orders add constraint orders_payment_mode_check check (payment_mode in ('test', 'phonepe', 'cashfree'));
+
+-- ===== 004_growth_and_safety.sql =====
+-- Growth features (cart suggestion, Google reviews, feedback, sales report) and scam protection.
+
+-- ---------- Shop settings ----------
+alter table public.shops add column if not exists google_review_url text
+  check (google_review_url is null or (google_review_url ~ '^https://' and char_length(google_review_url) <= 300));
+alter table public.shops add column if not exists upsell_item_id uuid references public.menu_items(id) on delete set null;
+
+-- ---------- Order fields ----------
+alter table public.orders add column if not exists pickup_pin text;           -- 4 digits, only on the customer's phone and the KOT
+alter table public.orders add column if not exists feedback text check (feedback in ('up', 'down'));
+alter table public.orders add column if not exists feedback_note text check (char_length(feedback_note) <= 200);
+alter table public.orders add column if not exists client_hash text;          -- hashed IP, only for limiting order floods
+create index if not exists orders_client_idx on public.orders (client_hash, created_at) where status = 'awaiting_payment';
+
+-- ---------- Payment: mark paid, give the next token and a pickup PIN (server only) ----------
+create or replace function public.mark_order_paid(p_order_id uuid, p_mode text, p_ref text)
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+  t integer;
+begin
+  select * into o from public.orders where id = p_order_id for update;
+  if not found then
+    raise exception 'order not found';
+  end if;
+  if o.status <> 'awaiting_payment' then
+    return o.token;
+  end if;
+  insert into public.token_counters (shop_id, day, last_token)
+  values (o.shop_id, o.day, 1)
+  on conflict (shop_id, day) do update set last_token = token_counters.last_token + 1
+  returning last_token into t;
+  update public.orders
+     set status = 'paid', token = t, payment_mode = p_mode, payment_ref = p_ref, paid_at = now(),
+         pickup_pin = lpad(((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint) % 10000)::text, 4, '0')
+   where id = p_order_id;
+  return t;
+end $$;
+revoke all on function public.mark_order_paid(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.mark_order_paid(uuid, text, text) to service_role;
+
+-- ---------- Counter: match token (+ PIN) and hand over ----------
+drop function if exists public.hand_over(uuid, integer);
+create or replace function public.hand_over(p_shop_id uuid, p_token integer, p_pin text default null)
+returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+begin
+  if not exists (select 1 from public.shops where id = p_shop_id and owner_id = auth.uid()) then
+    raise exception 'not your shop';
+  end if;
+  select * into o from public.orders
+   where shop_id = p_shop_id and day = public.india_today() and token = p_token
+   for update;
+  if not found then
+    return json_build_object('ok', false, 'message', format('Token #%s has no paid order today. Do not hand over.', p_token));
+  end if;
+  if o.status = 'handed_over' then
+    return json_build_object('ok', false, 'message', format('Token #%s was already handed over at %s. Do not hand over again.',
+      p_token, to_char(o.handed_over_at at time zone 'Asia/Kolkata', 'HH12:MI AM')));
+  end if;
+  if o.status <> 'paid' then
+    return json_build_object('ok', false, 'message', format('Token #%s is not paid.', p_token));
+  end if;
+  if p_pin is not null and o.pickup_pin is not null and p_pin <> o.pickup_pin then
+    return json_build_object('ok', false, 'message', format('PIN does not match token #%s. Do not hand over. Ask to see the live token screen.', p_token));
+  end if;
+  update public.orders set status = 'handed_over', handed_over_at = now() where id = o.id;
+  return json_build_object('ok', true, 'message', format('Matched. Token #%s handed over.', p_token), 'items', o.items);
+end $$;
+revoke all on function public.hand_over(uuid, integer, text) from public, anon;
+grant execute on function public.hand_over(uuid, integer, text) to authenticated;
+
+-- ---------- Sales report for one day (shop owner) ----------
+create or replace function public.sales_report(p_shop_id uuid, p_day date)
+returns json
+language plpgsql stable security definer set search_path = public as $$
+declare
+  result json;
+begin
+  if not exists (select 1 from public.shops where id = p_shop_id and owner_id = auth.uid()) then
+    raise exception 'not your shop';
+  end if;
+
+  with sold as (
+    select * from public.orders
+     where shop_id = p_shop_id and status in ('paid', 'handed_over')
+       and day in (p_day, p_day - 1, p_day - 7)
+  ),
+  totals as (
+    select day, count(*) as orders, coalesce(sum(amount), 0) as revenue
+      from sold group by day
+  ),
+  items as (
+    select i->>'name' as name, sum((i->>'qty')::int) as qty, sum((i->>'qty')::int * (i->>'price')::int) as revenue
+      from sold, jsonb_array_elements(sold.items) i
+     where sold.day = p_day
+     group by 1 order by 2 desc, 1
+  ),
+  hours as (
+    select extract(hour from paid_at at time zone 'Asia/Kolkata')::int as hour, count(*) as orders, sum(amount) as revenue
+      from sold where day = p_day group by 1 order by 1
+  ),
+  fb as (
+    select count(*) filter (where feedback = 'up') as up, count(*) filter (where feedback = 'down') as down
+      from sold where day = p_day
+  ),
+  notes as (
+    select token, feedback_note as note from sold
+     where day = p_day and feedback = 'down' and coalesce(feedback_note, '') <> ''
+     order by paid_at desc limit 10
+  )
+  select json_build_object(
+    'day', p_day,
+    'today', (select json_build_object('orders', coalesce(orders, 0), 'revenue', coalesce(revenue, 0)) from (select 1) x left join totals on totals.day = p_day),
+    'yesterday', (select json_build_object('orders', coalesce(orders, 0), 'revenue', coalesce(revenue, 0)) from (select 1) x left join totals on totals.day = p_day - 1),
+    'last_week', (select json_build_object('orders', coalesce(orders, 0), 'revenue', coalesce(revenue, 0)) from (select 1) x left join totals on totals.day = p_day - 7),
+    'items', coalesce((select json_agg(items) from items), '[]'::json),
+    'hours', coalesce((select json_agg(hours) from hours), '[]'::json),
+    'feedback', (select row_to_json(fb) from fb),
+    'complaints', coalesce((select json_agg(notes) from notes), '[]'::json)
+  ) into result;
+  return result;
+end $$;
+revoke all on function public.sales_report(uuid, date) from public, anon;
+grant execute on function public.sales_report(uuid, date) to authenticated;
+
+-- ===== 005_rush_hour_index.sql =====
+-- Speeds up the "N orders ahead of you" count on the token page during rush hour.
+create index if not exists orders_waiting_idx on public.orders (shop_id, day, token) where status = 'paid' and ready_at is null;
+
+-- ===== 006_leads.sql =====
+-- Sales leads from the Paytoken website's "Book a free demo" form.
+-- Only the server (service role) can read or write them; nobody else can.
+create table if not exists public.leads (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 80),
+  phone text not null check (phone ~ '^[6-9][0-9]{9}$'),
+  shop_name text not null check (char_length(shop_name) between 2 and 100),
+  shop_type text not null default 'Other' check (char_length(shop_type) <= 40),
+  area text not null default '' check (char_length(area) <= 100),
+  message text not null default '' check (char_length(message) <= 500),
+  status text not null default 'new' check (status in ('new', 'contacted', 'demo_done', 'won', 'lost')),
+  client_hash text,
+  created_at timestamptz not null default now()
+);
+create index if not exists leads_created_idx on public.leads (created_at desc);
+create index if not exists leads_client_idx on public.leads (client_hash, created_at);
+
+alter table public.leads enable row level security;
+revoke all on public.leads from anon, authenticated;
+grant select, insert, update, delete on public.leads to service_role;
+
+-- ===== 007_lead_preferred_time.sql =====
+-- Optional "preferred day & time" for the demo, chosen by the shop owner on the website.
+alter table public.leads add column if not exists preferred_at timestamptz;
+
+-- ===== 008_website_trust.sql =====
+-- Website trust features: real testimonials, opt-in "shops on Paytoken" list,
+-- live public numbers, and "refer a shop" leads.
+
+-- 1. Testimonials. Added only by the Paytoken team from /admin/testimonials,
+--    and shown only when approved (use real words from real owners, with their permission).
+create table if not exists public.testimonials (
+  id uuid primary key default gen_random_uuid(),
+  person_name text not null check (char_length(person_name) between 2 and 60),
+  shop_name text not null check (char_length(shop_name) between 2 and 80),
+  area text not null default '' check (char_length(area) <= 60),
+  quote text not null check (char_length(quote) between 10 and 400),
+  approved boolean not null default false,
+  sort int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.testimonials enable row level security;
+revoke all on public.testimonials from anon, authenticated;
+grant select, insert, update, delete on public.testimonials to service_role;
+
+-- 2. A shop appears in "Shops using Paytoken" only if its owner turns this on.
+alter table public.shops add column if not exists show_on_website boolean not null default false;
+
+-- 3. Real numbers for the website. Test-mode shops and test orders are not counted.
+create or replace function public.public_stats()
+returns table (orders_served bigint, live_shops bigint, orders_today bigint)
+language sql stable security definer set search_path = public as $$
+  select
+    count(*) filter (where o.status in ('paid', 'handed_over')),
+    count(distinct o.shop_id) filter (where o.status in ('paid', 'handed_over') and o.paid_at > now() - interval '30 days'),
+    count(*) filter (where o.status in ('paid', 'handed_over') and (o.paid_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date)
+  from public.orders o
+  where o.payment_mode <> 'test';
+$$;
+revoke all on function public.public_stats() from public, anon, authenticated;
+grant execute on function public.public_stats() to service_role;
+
+-- 4. "Refer a shop": same leads table, marked with where it came from.
+alter table public.leads add column if not exists source text not null default 'demo' check (source in ('demo', 'referral'));
+alter table public.leads add column if not exists referrer_name text not null default '' check (char_length(referrer_name) <= 80);
+alter table public.leads add column if not exists referrer_phone text not null default '' check (referrer_phone = '' or referrer_phone ~ '^[6-9][0-9]{9}$');
+
+-- ===== 009_daily_summary.sql =====
+-- Daily WhatsApp summary for shop owners, sent automatically at closing time.
+alter table public.shops add column if not exists summary_enabled boolean not null default false;
+alter table public.shops add column if not exists summary_phone text not null default ''
+  check (summary_phone = '' or summary_phone ~ '^[6-9][0-9]{9}$');
+alter table public.shops add column if not exists summary_last_sent date; -- stops double-sending
+
+-- One row per shop that turned the summary on and hasn't been sent today's yet.
+-- Only the server can call this.
+create or replace function public.daily_summaries(p_day date)
+returns table (shop_id uuid, shop_name text, phone text, orders bigint, revenue bigint, cups bigint,
+               top_item text, busy_hour int, yesterday_revenue bigint)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.name, s.summary_phone,
+    (select count(*) from orders o where o.shop_id = s.id and o.day = p_day and o.status in ('paid', 'handed_over')),
+    (select coalesce(sum(amount), 0) from orders o where o.shop_id = s.id and o.day = p_day and o.status in ('paid', 'handed_over')),
+    (select coalesce(sum((i->>'qty')::int), 0) from orders o, jsonb_array_elements(o.items) i
+      where o.shop_id = s.id and o.day = p_day and o.status in ('paid', 'handed_over')),
+    (select i->>'name' from orders o, jsonb_array_elements(o.items) i
+      where o.shop_id = s.id and o.day = p_day and o.status in ('paid', 'handed_over')
+      group by 1 order by sum((i->>'qty')::int) desc, 1 limit 1),
+    (select extract(hour from paid_at at time zone 'Asia/Kolkata')::int from orders o
+      where o.shop_id = s.id and o.day = p_day and o.status in ('paid', 'handed_over')
+      group by 1 order by count(*) desc, 1 limit 1),
+    (select coalesce(sum(amount), 0) from orders o where o.shop_id = s.id and o.day = p_day - 1 and o.status in ('paid', 'handed_over'))
+  from shops s
+  where s.summary_enabled and s.summary_phone <> '' and (s.summary_last_sent is null or s.summary_last_sent < p_day);
+$$;
+revoke all on function public.daily_summaries(date) from public, anon, authenticated;
+grant execute on function public.daily_summaries(date) to service_role;
+
+-- ===== 010_hours_photos.sql =====
+-- Shop hours (QR orders only while open), and owner photos + star rating on testimonials.
+
+-- Empty opens_at/closes_at = open all day. closed_days: 0 = Sunday ... 6 = Saturday.
+-- If closes_at is earlier than opens_at, the shop closes after midnight (e.g. 6 pm to 2 am).
+alter table public.shops add column if not exists opens_at time;
+alter table public.shops add column if not exists closes_at time;
+alter table public.shops add column if not exists closed_days smallint[] not null default '{}'
+  check (closed_days <@ array[0,1,2,3,4,5,6]::smallint[]);
+
+alter table public.testimonials add column if not exists photo_url text
+  check (photo_url is null or photo_url ~ '^https://');
+alter table public.testimonials add column if not exists rating smallint not null default 5 check (rating between 1 and 5);
+
+-- Public bucket for website pictures (testimonial photos). Only the server can upload.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('site-media', 'site-media', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+-- ===== 011_clients.sql =====
+-- Paytoken as a platform: business types, client plans, pause/resume, per-shop payouts, short links.
+
+alter table public.shops add column if not exists business_type text not null default 'tea'
+  check (business_type in ('tea', 'bakery', 'tiffin', 'juice', 'other'));
+alter table public.shops add column if not exists slug text
+  check (slug is null or (slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$' and slug !~ '--'));
+create unique index if not exists shops_slug_key on public.shops (slug) where slug is not null;
+
+-- Client plan (set by the Paytoken team only)
+alter table public.shops add column if not exists plan_name text not null default '' check (char_length(plan_name) <= 60);
+alter table public.shops add column if not exists plan_amount integer not null default 0 check (plan_amount between 0 and 10000000);
+alter table public.shops add column if not exists paid_until date;
+alter table public.shops add column if not exists suspended boolean not null default false;
+alter table public.shops add column if not exists owner_phone text not null default '' check (owner_phone = '' or owner_phone ~ '^[6-9][0-9]{9}$');
+alter table public.shops add column if not exists admin_note text not null default '' check (char_length(admin_note) <= 500);
+
+-- Cashfree Easy Split: customer payments for this shop settle to the shop's own bank account.
+-- Only the vendor id, its status and the last 4 digits of the account are kept here, never the full number.
+alter table public.shops add column if not exists cf_vendor_id text check (cf_vendor_id is null or cf_vendor_id ~ '^[A-Za-z0-9_]{3,50}$');
+alter table public.shops add column if not exists cf_vendor_status text not null default '';
+alter table public.shops add column if not exists payout_last4 text not null default '' check (payout_last4 ~ '^[0-9A-Za-z@._-]{0,12}$');
+alter table public.shops add column if not exists split_percent numeric(5,2) not null default 100 check (split_percent > 0 and split_percent <= 100);
+
+-- Owners may edit their shop, but never these team-only fields (and never payment mode).
+create or replace function public.protect_payment_mode() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if auth.role() = 'authenticated' then
+    if tg_op = 'INSERT' then
+      new.payment_mode := 'test';
+      new.slug := null; new.plan_name := ''; new.plan_amount := 0; new.paid_until := null;
+      new.suspended := false; new.admin_note := ''; new.cf_vendor_id := null; new.cf_vendor_status := '';
+      new.payout_last4 := ''; new.split_percent := 100;
+    else
+      new.payment_mode := old.payment_mode; new.slug := old.slug; new.plan_name := old.plan_name;
+      new.plan_amount := old.plan_amount; new.paid_until := old.paid_until; new.suspended := old.suspended;
+      new.admin_note := old.admin_note; new.cf_vendor_id := old.cf_vendor_id; new.cf_vendor_status := old.cf_vendor_status;
+      new.payout_last4 := old.payout_last4; new.split_percent := old.split_percent; new.owner_id := old.owner_id;
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- Money received from each client for their Paytoken plan.
+create table if not exists public.client_payments (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  amount integer not null check (amount > 0 and amount <= 10000000),
+  paid_on date not null default (now() at time zone 'Asia/Kolkata')::date,
+  method text not null default 'UPI' check (char_length(method) <= 30),
+  note text not null default '' check (char_length(note) <= 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists client_payments_shop_idx on public.client_payments (shop_id, paid_on desc);
+alter table public.client_payments enable row level security;
+revoke all on public.client_payments from anon, authenticated;
+grant select, insert, update, delete on public.client_payments to service_role;
