@@ -41,9 +41,9 @@ export default function RoadmapPage() {
           <div className="road">
             {["live", "next", "planned"].map((s) => (
               <div key={s} className="road-col">
-                <h3><span className={`pill ${s}`}>{STATUS[s]}</span></h3>
+                <h3><span className={`pill s-${s}`}>{STATUS[s]}</span></h3>
                 {group(s).map((p) => (
-                  <div key={p.key} id={p.key} className={`card road-card ${s}`}>
+                  <div key={p.key} id={p.key} className={`card road-card s-${s}`}>
                     <div style={{ fontSize: 30 }} aria-hidden="true">{p.icon}</div>
                     <strong>{p.name}</strong>
                     <span className="muted">{p.line}</span>

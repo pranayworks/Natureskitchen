@@ -34,7 +34,7 @@ export default function SiteHeader() {
         <li key={p.key}>
           <Link href={p.href || `/roadmap#${p.key}`}>
             <span aria-hidden="true" className="prod-icon">{p.icon}</span>
-            <span><strong>{p.name}</strong> <span className={`pill ${p.status}`}>{STATUS[p.status]}</span><br /><small>{p.line}</small></span>
+            <span><strong>{p.name}</strong> <span className={`pill s-${p.status}`}>{STATUS[p.status]}</span><br /><small>{p.line}</small></span>
           </Link>
         </li>
       ))}
