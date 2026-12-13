@@ -55,7 +55,7 @@ export async function POST(req) {
     return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "test", amount, items });
   }
 
-  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
   const returnUrl = `${site}/s/${shopId}/o/${order.id}?c=${order.access_code}`;
   try {
     if (mode === "cashfree") {

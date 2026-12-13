@@ -111,7 +111,7 @@ export default function CustomerMenu({ params }) {
   const upsellItem = orderable(chosen)
     ? chosen
     : items.filter((i) => orderable(i) && !hasOptions(i.category, i.name)).sort((a, b) => a.price - b.price)[0] || null;
-  const shareUrl = whatsappMenuLink(shop, items, `${process.env.NEXT_PUBLIC_SITE_URL || window.location.origin}/s/${shopId}`);
+  const shareUrl = whatsappMenuLink(shop, items, `${(process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")}/s/${shopId}`);
 
   return (
     <main style={{ paddingBottom: 110 }}>

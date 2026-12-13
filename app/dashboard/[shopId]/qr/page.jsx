@@ -9,7 +9,7 @@ function QrPoster({ shop }) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const base = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+    const base = (process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "");
     const link = `${base}/s/${shop.id}`;
     setUrl(link);
     QRCode.toDataURL(link, { width: 600, margin: 1 }).then(setImg);
