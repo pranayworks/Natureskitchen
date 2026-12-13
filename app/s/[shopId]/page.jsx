@@ -11,6 +11,7 @@ import CustomizeSheet from "@/components/customer/CustomizeSheet";
 import UsualBanner from "@/components/customer/UsualBanner";
 import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
+import { searchItems } from "@/lib/suggest";
 
 const usualKey = (shopId) => `nk_usual_${shopId}`;
 
@@ -25,6 +26,7 @@ export default function CustomerMenu({ params }) {
   const [customizing, setCustomizing] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [usual, setUsual] = useState([]);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     fetch(`/api/shops/${shopId}/menu`)
@@ -106,7 +108,10 @@ export default function CustomerMenu({ params }) {
 
   if (error) return <main className="wrap" style={{ padding: 40 }}><p className="err">{error}</p></main>;
   if (!data) return <main className="wrap" style={{ padding: 40 }}><p className="muted">{t.loading}</p></main>;
-  const { shop, popular = [] } = data;
+  const { shop, popular = [], suggest, hours } = data;
+  const suggested = (suggest?.ids || []).map((id) => byId.get(id)).filter(Boolean);
+  const shown = query.trim() ? searchItems(items, query) : items.filter((i) => cat === "All" || i.category === cat);
+  const removeSoldOut = (ids) => setCart((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => !ids.includes(v.itemId))));
   const cats = ["All", ...new Set(items.map((i) => i.category))];
 
   // Cart suggestion: the owner's chosen item, or else the cheapest snack not already in the cart.
@@ -136,20 +141,47 @@ export default function CustomerMenu({ params }) {
       </header>
       {shop.payment_mode === "test" && <div className="banner">{t.testMode}</div>}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
-        {!shop.accepting_orders ? (
+        {hours && !hours.open ? (
+          <div className="card closed-card" role="status">
+            <div style={{ fontSize: 40 }} aria-hidden="true">🌙</div>
+            <h2 style={{ fontSize: 24 }}>{t.closed}</h2>
+            {hours.opensNext && <p style={{ fontSize: 18, margin: "6px 0 0" }}>{t.opensAt(hours.opensNext)}</p>}
+            <p className="muted" style={{ margin: "10px 0 0", fontSize: 14 }}>{t.hours}: {hours.text}</p>
+          </div>
+        ) : !shop.accepting_orders ? (
           <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.paused}</p>
         ) : items.length === 0 ? (
           <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.noMenu}</p>
         ) : (
           <>
             <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />
-            <div className="tabs" style={{ marginBottom: 14 }}>
-              {cats.map((c) => (
-                <button key={c} className="chip" aria-pressed={c === cat} onClick={() => setCat(c)}>{c === "All" ? t.all : c}</button>
-              ))}
+            <div className="search-box">
+              <span aria-hidden="true">🔍</span>
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label={t.search} enterKeyHint="search" />
+              {query && <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label="Clear search">×</button>}
             </div>
+            {!query && suggested.length > 0 && (
+              <div className="suggest">
+                <div className="suggest-title">{t.slot[suggest.slot]}</div>
+                <div className="suggest-row">
+                  {suggested.map((i) => (
+                    <button key={i.id} type="button" className="suggest-chip" onClick={() => onAdd(i)}>
+                      <strong>{i.name}</strong><span>₹{i.price} · +</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!query && (
+              <div className="tabs" style={{ marginBottom: 14 }}>
+                {cats.map((c) => (
+                  <button key={c} className="chip" aria-pressed={c === cat} onClick={() => setCat(c)}>{c === "All" ? t.all : c}</button>
+                ))}
+              </div>
+            )}
+            {query && shown.length === 0 && <p className="card muted" style={{ textAlign: "center" }}>{t.noMatch(query.trim())}</p>}
             <div className="grid">
-              {items.filter((i) => cat === "All" || i.category === cat).map((i) => (
+              {shown.map((i) => (
                 <ItemCard key={i.id} item={i} qty={qtyOf(i.id)} popular={popular.includes(i.id)} t={t}
                   onAdd={() => onAdd(i)} onMinus={() => onMinus(i)} />
               ))}
@@ -164,7 +196,7 @@ export default function CustomerMenu({ params }) {
       )}
       {cartOpen && (
         <CartSheet shop={shop} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
-          onClose={() => setCartOpen(false)} onPaid={onPaid}
+          onClose={() => setCartOpen(false)} onPaid={onPaid} onSoldOut={removeSoldOut}
           upsellItem={upsellItem} onAddUpsell={() => upsellItem && addLine(upsellItem.id, [], 1)} />
       )}
     </main>

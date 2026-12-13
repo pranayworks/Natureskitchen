@@ -5,6 +5,7 @@ import { validateLines, priceOrder } from "@/lib/order";
 import { createPayment, phonepeConfigured } from "@/lib/phonepe";
 import { createCashfreeOrder, cashfreeConfigured } from "@/lib/cashfree";
 import { clientHash } from "@/lib/secure";
+import { isOpenAt, nextOpening } from "@/lib/hours";
 
 export const dynamic = "force-dynamic";
 
@@ -19,12 +20,24 @@ export async function POST(req) {
   if (!isUuid(shopId) || !lines) return fail("Invalid order");
 
   const db = supabaseAdmin();
-  const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders").eq("id", shopId).maybeSingle();
+  const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders, opens_at, closes_at, closed_days").eq("id", shopId).maybeSingle();
   if (shopError) return fail("Could not load the shop", 500);
   if (!shop) return fail("Shop not found", 404);
   if (!shop.accepting_orders) return fail("This shop is not taking QR orders right now. Please order at the counter.");
+  if (!isOpenAt(shop)) {
+    const next = nextOpening(shop);
+    return fail(`The shop is closed now.${next ? ` It opens ${next}.` : ""}`, 409);
+  }
 
   const { data: menu } = await db.from("menu_items").select("id, name, price, available, counter_only").eq("shop_id", shopId);
+  // Something sold out while the customer was choosing: tell them, never silently drop it.
+  const soldOut = [...new Set(lines.map((l) => (menu || []).find((m) => m.id === l.itemId)).filter((m) => m && !m.available))];
+  if (soldOut.length) {
+    return NextResponse.json(
+      { error: `Sorry, ${soldOut.map((m) => m.name).join(", ")} just sold out. We've removed it from your cart.`, soldOut: soldOut.map((m) => m.id) },
+      { status: 409 },
+    );
+  }
   const { items, amount } = priceOrder(lines, menu || []);
   if (!items.length || amount <= 0) return fail("None of these items can be ordered online.");
 

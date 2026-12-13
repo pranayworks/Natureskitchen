@@ -46,9 +46,10 @@ export default function MenuRow({ item, onSave, onDelete }) {
         <div style={{ fontWeight: 700 }}>{item.name}</div>
         <div className="muted" style={{ fontSize: 13 }}>{item.category} · ₹{item.price}</div>
       </div>
-      <label className="row" style={{ gap: 6, fontSize: 14 }}>
-        <input type="checkbox" checked={item.available} onChange={(e) => onSave({ available: e.target.checked })} style={check} /> In stock
-      </label>
+      <button type="button" className={`stock-chip${item.available ? "" : " out"}`} aria-pressed={!item.available}
+        onClick={() => onSave({ available: !item.available })} title="Tap to switch">
+        {item.available ? "✓ Available" : "🚫 Sold out"}
+      </button>
       <label className="row" style={{ gap: 6, fontSize: 14 }}>
         <input type="checkbox" checked={item.counter_only} onChange={(e) => onSave({ counter_only: e.target.checked })} style={check} /> Counter only
       </label>

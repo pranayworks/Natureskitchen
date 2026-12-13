@@ -7,7 +7,7 @@ import Upsell from "@/components/customer/Upsell";
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
 // Cart preview: change quantities, remove items, then pay.
-export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell }) {
+export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phone, setPhone] = useState("");
@@ -34,7 +34,10 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
         }),
       });
       const order = await res.json();
-      if (!res.ok) throw new Error(order.error || "Could not place the order");
+      if (!res.ok) {
+        if (Array.isArray(order.soldOut) && onSoldOut) onSoldOut(order.soldOut);
+        throw new Error(order.error || "Could not place the order");
+      }
       if (order.mode === "phonepe") return await onPaid(order, { redirect: order.redirectUrl });
       if (order.mode === "cashfree") return await onPaid(order, { cashfree: { paymentSessionId: order.paymentSessionId, env: order.cashfreeEnv } });
       const r = await fetch(`/api/orders/${order.orderId}/test-pay`, {

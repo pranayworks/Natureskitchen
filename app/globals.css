@@ -185,3 +185,15 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 /* The example phone on the website is always a light screen, even in dark mode,
    so its boxes and labels never turn dark-on-dark. */
 .mk-phone { --bg: #fff8ef; --card: #ffffff; --ink: #22110c; --mute: #7a5a4e; --line: #efdccd; --soft: #fbeee2; --red: #c8102e; color: #22110c; }
+.search-box { display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 0 12px; margin-bottom: 12px; }
+.search-box:focus-within { border-color: var(--red); }
+.search-box input { flex: 1; border: 0; background: transparent; min-height: 48px; padding: 0; outline: none; }
+.search-clear { min-height: 36px; width: 36px; padding: 0; border-radius: 50%; background: var(--soft); color: var(--ink); font-size: 20px; }
+.suggest { margin-bottom: 14px; }
+.suggest-title { font-weight: 800; margin-bottom: 8px; }
+.suggest-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.suggest-chip { flex: none; display: grid; text-align: left; gap: 2px; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; min-height: 56px; }
+.suggest-chip span { font-size: 13px; color: var(--red); font-weight: 700; }
+.closed-card { text-align: center; padding: 28px 16px; }
+.stock-chip { min-height: 44px; border-radius: 999px; padding: 0 14px; background: var(--card); color: var(--ink); border: 2px solid var(--ok); font-weight: 700; }
+.stock-chip.out { background: var(--red); border-color: var(--red); color: #fff; text-decoration: line-through; }

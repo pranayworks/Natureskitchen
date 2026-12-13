@@ -6,6 +6,7 @@ import TokenMatch from "@/components/kot/TokenMatch";
 import KotTicket from "@/components/kot/KotTicket";
 import KotSlip from "@/components/kot/KotSlip";
 import NewOrderAlert from "@/components/kot/NewOrderAlert";
+import SoldOutPanel from "@/components/kot/SoldOutPanel";
 
 export default function KotBoard({ shop }) {
   const [orders, setOrders] = useState([]);
@@ -55,6 +56,7 @@ export default function KotBoard({ shop }) {
       <div className="no-print">
         <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
         <TokenMatch shopId={shop.id} onDone={load} />
+        <SoldOutPanel shopId={shop.id} />
         <div className="row" style={{ gap: 32, margin: "8px 0 18px" }}>
           {stats.map(([label, value]) => (
             <div key={label}><div style={{ fontSize: 30, fontWeight: 800 }}>{value}</div><div className="muted" style={{ fontSize: 14 }}>{label}</div></div>

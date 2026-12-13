@@ -73,7 +73,7 @@ test("too many cart lines are rejected", async () => {
 
 test("cigarettes, ₹0 items and out-of-stock items cannot be ordered online", async () => {
   const r = await place({ shopId: SHOP, lines: [{ itemId: "cig", qty: 1 }, { itemId: "free", qty: 5 }, { itemId: "gone", qty: 1 }] });
-  assert.equal(r.status, 400);
+  assert.ok(r.status === 400 || r.status === 409);
   assert.equal(db.orders.length, 0);
 });
 
@@ -224,4 +224,33 @@ test("one phone cannot flood the shop with unpaid orders, others still can order
   assert.equal((await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] })).status, 429);
   ip += 1; // a different customer
   assert.equal((await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] })).status, 200);
+});
+
+// ---------- Shop hours and sold-out items ----------
+test("a closed shop refuses QR orders, even if the menu page was left open", async () => {
+  const now = new Date(Date.now() + 5.5 * 3600000);
+  const hh = (x) => String((now.getUTCHours() + x + 24) % 24).padStart(2, "0");
+  Object.assign(db.shops[0], { opens_at: `${hh(2)}:00:00`, closes_at: `${hh(3)}:00:00`, closed_days: [] });
+  const r = await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] });
+  assert.equal(r.status, 409);
+  assert.match(r.json.error, /closed now\. It opens (today|tomorrow) at/);
+  assert.equal(db.orders.length, 0);
+  const m = await call(menu, "GET", `/api/shops/${SHOP}/menu`, undefined, { shopId: SHOP });
+  assert.equal(m.json.hours.open, false, "menu tells the phone the shop is closed");
+});
+
+test("an item that sold out while the customer was choosing is refused, not silently dropped", async () => {
+  const r = await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }, { itemId: "gone", qty: 1 }] });
+  assert.equal(r.status, 409);
+  assert.deepEqual(r.json.soldOut, ["gone"]);
+  assert.match(r.json.error, /Samosa just sold out/);
+  assert.equal(db.orders.length, 0);
+});
+
+test("menu sends time-based suggestions and hides sold-out items", async () => {
+  const m = await call(menu, "GET", `/api/shops/${SHOP}/menu`, undefined, { shopId: SHOP });
+  assert.equal(m.status, 200);
+  assert.ok(Array.isArray(m.json.suggest.ids));
+  assert.ok(!m.json.items.some((i) => i.id === "gone"));
+  assert.equal(m.json.hours.open, true, "no hours set: open");
 });
