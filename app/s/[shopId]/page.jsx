@@ -38,7 +38,7 @@ export default function CustomerMenu({ params }) {
 
   // Item names and categories in the customer's language (display only; orders keep the shop's names).
   const items = useMemo(() => (data?.items || []).map((i) => ({ ...i, en: i.name, enCat: i.category, name: tr(i.name), category: tr(i.category) })), [data, lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (data?.shop?.name) document.title = `${data.shop.name} · Order & pay`; }, [data]);
+  useEffect(() => { if (data?.shop?.name) document.title = `${data.shop.name} · Order & pay · by Paytoken`; }, [data]);
   useEffect(() => { setCat("All"); }, [lang]); // category names change with the language
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
