@@ -1,0 +1,54 @@
+"use client";
+import { use, useEffect, useState } from "react";
+import QRCode from "qrcode";
+import ShopFrame from "@/components/owner/ShopFrame";
+
+function QrPoster({ shop }) {
+  const [url, setUrl] = useState("");
+  const [img, setImg] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const base = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+    const link = `${base}/s/${shop.id}`;
+    setUrl(link);
+    QRCode.toDataURL(link, { width: 600, margin: 1 }).then(setImg);
+  }, [shop.id]);
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+  };
+
+  return (
+    <div className="grid" style={{ alignItems: "start", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 28 }}>
+      <div className="band" style={{ borderRadius: 24, padding: 28, textAlign: "center" }}>
+        <h2 style={{ fontSize: 30 }}>{shop.name}</h2>
+        <p style={{ fontSize: 18, margin: "6px 0" }}>Scan to order &amp; pay</p>
+        {img && <img src={img} alt={`QR code for ${shop.name} menu`} style={{ width: "100%", maxWidth: 260, background: "#fff", borderRadius: 16, padding: 12, margin: "12px auto", display: "block" }} />}
+        <p style={{ fontWeight: 600, fontSize: 18, marginBottom: 4 }}>Pay first · Get token · Collect</p>
+        <p className="te" style={{ margin: 0 }}>స్కాన్ చేసి ఆర్డర్ చేయండి, టోకెన్ తీసుకోండి</p>
+      </div>
+      <div className="no-print" style={{ display: "grid", gap: 12 }}>
+        <h3 style={{ fontSize: 20 }}>Put this outside the shop</h3>
+        <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 6 }}>
+          <li>Customer scans the QR and the menu opens. No app needed.</li>
+          <li>They pay online. No payment means no token, so no khata.</li>
+          <li>The order appears on the KOT screen with a token number.</li>
+          <li>At the counter, type the token the customer shows. If it matches, hand over.</li>
+        </ol>
+        <div className="card" style={{ wordBreak: "break-all", fontSize: 14 }}>{url}</div>
+        <div className="row">
+          <button className="btn-red" onClick={() => window.print()}>Print poster</button>
+          <button className="btn-soft" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
+          <a className="btn btn-soft" href={url} target="_blank" rel="noreferrer">Open customer menu</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function QrPage({ params }) {
+  const { shopId } = use(params);
+  return <ShopFrame shopId={shopId}>{(shop) => <QrPoster shop={shop} />}</ShopFrame>;
+}
