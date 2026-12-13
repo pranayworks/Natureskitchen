@@ -21,16 +21,17 @@ export async function POST(req) {
   if (!isUuid(shopId) || !lines) return fail("Invalid order", 400, "invalid");
 
   const db = supabaseAdmin();
-  const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders, opens_at, closes_at, closed_days").eq("id", shopId).maybeSingle();
+  const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent").eq("id", shopId).maybeSingle();
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
+  if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
   if (!shop.accepting_orders) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
   if (!isOpenAt(shop)) {
     const next = nextOpening(shop);
     return fail(`The shop is closed now.${next ? ` It opens ${next}.` : ""}`, 409, "closed", { next: nextOpeningParts(shop) });
   }
 
-  const { data: menu } = await db.from("menu_items").select("id, name, price, available, counter_only").eq("shop_id", shopId);
+  const { data: menu } = await db.from("menu_items").select("id, name, category, price, available, counter_only").eq("shop_id", shopId);
   // Something sold out while the customer was choosing: tell them, never silently drop it.
   const soldOut = [...new Set(lines.map((l) => (menu || []).find((m) => m.id === l.itemId)).filter((m) => m && !m.available))];
   if (soldOut.length) {
@@ -75,6 +76,8 @@ export async function POST(req) {
     if (mode === "cashfree") {
       const cf = await createCashfreeOrder({
         orderId: order.id, amountRupees: amount, phone: body.phone, returnUrl, notifyUrl: `${site}/api/cashfree/webhook`,
+        // The shop's own bank gets its share once its Cashfree payout account is active.
+        split: shop.cf_vendor_id && shop.cf_vendor_status === "ACTIVE" ? { vendorId: shop.cf_vendor_id, percent: Number(shop.split_percent) } : null,
       });
       return NextResponse.json({
         orderId: order.id, code: order.access_code, mode: "cashfree",

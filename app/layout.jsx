@@ -1,4 +1,5 @@
 import "./globals.css";
+import AuthLinkCatcher from "@/components/site/AuthLinkCatcher";
 
 export const metadata = {
   title: "Paytoken · Pay first. Collect with a token. No more khata.",
@@ -17,7 +18,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body><AuthLinkCatcher />{children}</body>
     </html>
   );
 }

@@ -14,7 +14,7 @@ export async function GET(_req, { params }) {
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await db
     .from("shops")
-    .select("id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days")
+    .select("id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type")
     .eq("id", shopId)
     .maybeSingle();
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
@@ -52,8 +52,11 @@ export async function GET(_req, { params }) {
 
   // Cached at Vercel's edge for 15 s: in a rush, hundreds of phones opening the menu
   // cost one server call per 15 s instead of one each. Menu edits show within ~15 s.
+  // A paused shop (plan not paid) shows the "ordering is paused" message, like the owner's own pause.
+  const { suspended, ...publicShop } = shop;
+  if (suspended) publicShop.accepting_orders = false;
   return NextResponse.json(
-    { shop, items, popular: popularItemIds(today || []), suggest, hours },
+    { shop: publicShop, items, popular: popularItemIds(today || []), suggest, hours },
     // An empty menu (a shop still being set up) is never cached, so items show the moment they're added.
     { headers: { "Cache-Control": items.length ? "public, max-age=0, s-maxage=15, stale-while-revalidate=15" : "no-store" } },
   );

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
-import { starterMenu } from "@/lib/starterMenu";
+import { BUSINESS_TYPES } from "@/lib/businessTypes";
 import MenuRow from "@/components/owner/MenuRow";
 import GrowthSettings from "@/components/owner/GrowthSettings";
 import ShopHours from "@/components/owner/ShopHours";
@@ -25,7 +25,7 @@ export default function MenuEditor({ shop, onShopChange }) {
   };
 
   const addStarter = () =>
-    run(sb.from("menu_items").insert(starterMenu.map(([name, category, price, counterOnly], i) => ({
+    run(sb.from("menu_items").insert((BUSINESS_TYPES[shop.business_type] || BUSINESS_TYPES.tea).menu.map(([name, category, price, counterOnly], i) => ({
       shop_id: shop.id, name, category, price, counter_only: !!counterOnly, sort_order: i,
     }))));
 
@@ -63,8 +63,10 @@ export default function MenuEditor({ shop, onShopChange }) {
       {error && <p className="err">{error}</p>}
       {items?.length === 0 && (
         <div className="card">
-          <p style={{ marginTop: 0 }}>No items yet. Start with a sample tea shop menu and edit the prices, or add items one by one.</p>
-          <button className="btn-red" onClick={addStarter}>Add sample tea shop menu</button>
+          <p style={{ marginTop: 0 }}>No items yet. Start with a sample {(BUSINESS_TYPES[shop.business_type] || BUSINESS_TYPES.tea).label.toLowerCase()} menu and edit the prices, or add items one by one.</p>
+          {(BUSINESS_TYPES[shop.business_type] || BUSINESS_TYPES.tea).menu.length > 0 && (
+            <button className="btn-red" onClick={addStarter}>Add sample {(BUSINESS_TYPES[shop.business_type] || BUSINESS_TYPES.tea).label.toLowerCase()} menu</button>
+          )}
         </div>
       )}
       {items?.length > 0 && (

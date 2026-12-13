@@ -61,3 +61,33 @@ test("popular items need at least 2 cups", () => {
   const orders = [{ items: [{ item_id: "tea", qty: 3 }, { item_id: "coffee", qty: 1 }] }, { items: [{ item_id: "coffee", qty: 1 }] }];
   assert.deepEqual(popularItemIds(orders), ["tea", "coffee"]);
 });
+
+test("each kind of item gets its own choices", async () => {
+  const { optionsFor, cleanNotes } = await import("../lib/options.js");
+  assert.ok(optionsFor("Juices", "Orange juice").includes("No ice"));
+  assert.ok(!optionsFor("Juices", "Orange juice").includes("Strong"));
+  assert.ok(optionsFor("Tiffins", "Masala dosa").includes("Extra chutney"));
+  assert.ok(optionsFor("Cakes & pastries", "Black forest pastry").includes("Add candle"));
+  assert.deepEqual(optionsFor("Puffs", "Veg puff"), []);
+  assert.ok(optionsFor("Drinks", "Cold coffee").includes("No ice"), "cold coffee is a cold drink");
+  assert.ok(optionsFor("Lassi & shakes", "Badam milk").includes("Extra hot"), "the item's own name decides");
+  assert.deepEqual(cleanNotes(["No ice", "Less ice", "Strong"], optionsFor("Juices", "Orange juice")), ["No ice"], "tea chips can't be sent for a juice");
+});
+
+test("server keeps only the item's own choices", async () => {
+  const { priceOrder } = await import("../lib/order.js");
+  const menu = [{ id: "j", name: "Orange juice", category: "Juices", price: 50, available: true, counter_only: false }];
+  const { items } = priceOrder([{ itemId: "j", qty: 1, notes: ["No ice", "Extra hot", "Strong"] }], menu);
+  assert.deepEqual(items[0].notes, ["No ice"]);
+});
+
+test("every business type's sample menu is valid", async () => {
+  const { BUSINESS_TYPES } = await import("../lib/businessTypes.js");
+  for (const [k, t] of Object.entries(BUSINESS_TYPES)) {
+    for (const [name, cat, price] of t.menu) {
+      assert.ok(name.length <= 80 && cat.length <= 40, `${k}: ${name}`);
+      assert.ok(Number.isInteger(price) && price >= 0, `${k}: ${name} price`);
+    }
+  }
+  assert.ok(BUSINESS_TYPES.bakery.menu.length > 5 && BUSINESS_TYPES.tiffin.menu.length > 5 && BUSINESS_TYPES.juice.menu.length > 5);
+});

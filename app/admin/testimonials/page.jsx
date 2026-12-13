@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOwner } from "@/components/owner/useOwner";
 import OwnerHeader from "@/components/owner/OwnerHeader";
+import AdminNav from "@/components/admin/AdminNav";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
 // Private page for the Paytoken team: add real words from real shop owners (with their
@@ -80,10 +81,11 @@ export default function TestimonialsAdmin() {
   return (
     <>
       <OwnerHeader email={user.email} />
-      <main className="wrap" style={{ padding: "24px 16px 60px", display: "grid", gap: 16, maxWidth: 820 }}>
+      <main className="wrap" style={{ padding: "20px 16px 60px", display: "grid", gap: 16, maxWidth: 820 }}>
+        <AdminNav current="/admin/testimonials" />
         <div className="row" style={{ justifyContent: "space-between" }}>
           <h1 style={{ fontSize: 30 }}>Testimonials</h1>
-          <a href="/admin/leads" className="btn btn-soft">← Demo requests</a>
+          
         </div>
         <p className="muted" style={{ margin: 0 }}>Use real words from real shop owners, and ask their permission first, including for their photo. A clear face photo at their shop builds the most trust.</p>
         {error && <p className="err">{error}</p>}

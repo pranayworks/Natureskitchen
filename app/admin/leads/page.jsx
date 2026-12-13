@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOwner } from "@/components/owner/useOwner";
 import OwnerHeader from "@/components/owner/OwnerHeader";
+import AdminNav from "@/components/admin/AdminNav";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
 const STATUSES = [["new", "New"], ["contacted", "Contacted"], ["demo_done", "Demo done"], ["won", "Won 🎉"], ["lost", "Lost"]];
@@ -43,9 +44,10 @@ export default function LeadsPage() {
   return (
     <>
       <OwnerHeader email={user.email} />
-      <main className="wrap" style={{ padding: "24px 16px 60px", display: "grid", gap: 16 }}>
+      <main className="wrap" style={{ padding: "20px 16px 60px", display: "grid", gap: 16 }}>
+        <AdminNav current="/admin/leads" />
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <div className="row"><h1 style={{ fontSize: 30 }}>Demo requests</h1><a href="/admin/testimonials" className="btn btn-soft">Testimonials →</a></div>
+          <div className="row"><h1 style={{ fontSize: 30 }}>Demo requests</h1></div>
           <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status">
             <option value="all">All ({leads?.length || 0})</option>
             {STATUSES.map(([v, l]) => <option key={v} value={v}>{l} ({(leads || []).filter((x) => x.status === v).length})</option>)}

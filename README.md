@@ -192,3 +192,19 @@ Setup:
 The customer's token page shows "Ready in about N min". It is worked out from how quickly the shop
 finished its recent orders today (the median time between orders being marked Ready or handed over),
 multiplied by the orders ahead. Until a shop has a few finished orders it assumes 1.5 minutes per order.
+
+## Clients (Paytoken team)
+
+Open **/admin/clients** (needs your account ID in `PLATFORM_ADMIN_IDS`).
+
+- **Add a new client:** shop name, type (tea, bakery, tiffin, juice), owner's email and WhatsApp, plan. This creates the
+  owner's login, their shop with a sample menu for that type, and a short link like `/ravi-tea`. Then tap
+  **Send welcome on WhatsApp**: the owner opens the link, sets a password and lands in their dashboard.
+  The link works once, for about an hour; **New login link** makes another.
+  For the link to open the welcome page directly, add `https://YOUR-SITE/welcome` under
+  Supabase → Authentication → URL Configuration → Redirect URLs (otherwise it lands on the home page and is forwarded).
+- **Record payment:** saves the amount and extends "paid until" by 1/3/6/12 months. Overdue and "renews soon" shops are flagged.
+- **Pause / Resume:** a paused shop's customers see "ordering is paused"; the owner sees a renew notice.
+- **Shop's bank (Cashfree Easy Split):** add the owner's bank account or UPI ID and PAN. Once Cashfree marks it ACTIVE,
+  each customer payment is split at checkout and the shop's share (default 100%, editable) settles to the shop's own bank.
+  Easy Split has to be switched on for your Cashfree account by Cashfree support first. Paytoken keeps only the last 4 digits.

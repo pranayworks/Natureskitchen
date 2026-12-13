@@ -232,3 +232,11 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .about-quote { border-top: 6px solid var(--red); padding: 24px; }
 .lang-select { display: inline-flex; align-items: center; gap: 4px; background: #fff; color: var(--red); border-radius: 999px; padding: 0 4px 0 10px; border: 1px solid rgb(255 255 255 / .6); }
 .lang-select select { border: 0; background: transparent; color: #c8102e; font-weight: 700; min-height: 36px; padding: 0 6px; font-size: 15px; cursor: pointer; }
+/* Team Clients page */
+.client { display: grid; gap: 12px; }
+.client-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px 16px; margin: 0; }
+.client-facts div { display: grid; }
+.client-facts .full { grid-column: 1 / -1; }
+.client-facts dt { font-size: 12px; color: var(--mute); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.client-facts dd { margin: 0; font-weight: 600; word-break: break-word; }
+.client-panel { background: var(--soft); border-radius: 14px; padding: 14px; }

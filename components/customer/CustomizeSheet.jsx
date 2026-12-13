@@ -1,20 +1,21 @@
 "use client";
 import { useState } from "react";
 import Sheet from "@/components/customer/Sheet";
-import { NOTE_OPTIONS, cleanNotes } from "@/lib/options";
+import { optionsFor, cleanNotes } from "@/lib/options";
 import { rupees } from "@/lib/format";
 
-// "How do you like it?" for tea and coffee: sugar, strength, temperature, quantity.
+// "How do you like it?": the choices that fit this item (tea, juice, tiffin, cake), and quantity.
 export default function CustomizeSheet({ item, t, noteLabel, onAdd, onClose }) {
   const [notes, setNotes] = useState([]);
   const [qty, setQty] = useState(1);
-  const toggle = (n) => setNotes((cur) => cleanNotes(cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]));
+  const options = optionsFor(item.enCat ?? item.category, item.en ?? item.name);
+  const toggle = (n) => setNotes((cur) => cleanNotes(cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n], options));
 
   return (
     <Sheet title={item.name} onClose={onClose} closeLabel={t.close}>
       <p style={{ margin: "0 0 10px", fontWeight: 600 }}>{t.customise}</p>
       <div className="row" style={{ gap: 8, marginBottom: 18 }}>
-        {NOTE_OPTIONS.map((n) => (
+        {options.map((n) => (
           <button key={n} className="note-chip" aria-pressed={notes.includes(n)} onClick={() => toggle(n)}>{noteLabel(n)}</button>
         ))}
       </div>

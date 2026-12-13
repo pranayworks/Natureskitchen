@@ -2,11 +2,12 @@
 // It mirrors the real database rules that matter here (defaults, token counter, PIN).
 import { randomUUID, randomBytes } from "node:crypto";
 
-export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [] };
+export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [] };
+export const authUsers = []; // fake Supabase Auth users: { id, email }
 export const fakeUsers = {}; // token -> user
 export const fakeRpc = {};
 export const fakeStorage = {}; // path -> { bytes, contentType } // name -> (args) => ({ data, error })
-export const resetDb = () => { for (const k of Object.keys(db)) db[k].length = 0; };
+export const resetDb = () => { for (const k of Object.keys(db)) db[k] = []; authUsers.length = 0; };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 class Query {
@@ -41,6 +42,13 @@ class Query {
     return out;
   }
   run() {
+    if (this.op === "insert" && Array.isArray(this.row)) {
+      const rows = this.row;
+      const out = [];
+      for (const r of rows) { this.row = r; const res = this.run(); if (res.error) return res; out.push(...(Array.isArray(res.data) ? res.data : [res.data])); }
+      this.row = rows;
+      return { data: out, error: null };
+    }
     if (this.op === "insert") {
       const row = {
         id: randomUUID(), status: "awaiting_payment", day: today(), token: null, created_at: new Date().toISOString(),
@@ -90,7 +98,23 @@ export function supabaseAdmin() {
         getPublicUrl: (path) => ({ data: { publicUrl: `https://fake.supabase.co/storage/v1/object/public/${bucket}/${path}` } }),
       }),
     },
-    auth: { getUser: async (token) => (fakeUsers[token] ? { data: { user: fakeUsers[token] }, error: null } : { data: { user: null }, error: { message: "bad token" } }) },
+    auth: {
+      admin: {
+        createUser: async ({ email }) => {
+          if (authUsers.some((u) => u.email === email)) return { data: { user: null }, error: { message: "A user with this email address has already been registered" } };
+          const user = { id: randomUUID(), email };
+          authUsers.push(user);
+          return { data: { user }, error: null };
+        },
+        generateLink: async ({ type, email, options }) => {
+          const user = authUsers.find((u) => u.email === email);
+          if (!user) return { data: null, error: { message: "User not found" } };
+          return { data: { user, properties: { action_link: `https://auth.test/verify?type=${type}&redirect_to=${encodeURIComponent(options?.redirectTo || "")}` } }, error: null };
+        },
+        getUserById: async (id) => ({ data: { user: authUsers.find((u) => u.id === id) || null }, error: null }),
+        listUsers: async ({ page }) => ({ data: { users: page === 1 ? [...authUsers] : [] }, error: null }),
+      },
+      getUser: async (token) => (fakeUsers[token] ? { data: { user: fakeUsers[token] }, error: null } : { data: { user: null }, error: { message: "bad token" } }) },
     rpc: async (name, args) => (name === "mark_order_paid" ? markOrderPaid(args) : fakeRpc[name] ? fakeRpc[name](args) : { data: null, error: { message: "unknown rpc" } }),
   };
 }

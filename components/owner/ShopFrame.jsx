@@ -1,6 +1,7 @@
 "use client";
 import { useOwner, useShop } from "@/components/owner/useOwner";
 import ShopTabs from "@/components/owner/ShopTabs";
+import PlanNotice from "@/components/owner/PlanNotice";
 
 // Loads the shop for the signed-in owner, shows the tabs, then renders children(shop, reload).
 export default function ShopFrame({ shopId, children }) {
@@ -11,6 +12,7 @@ export default function ShopFrame({ shopId, children }) {
   return (
     <>
       <ShopTabs shop={shop} />
+      <PlanNotice shop={shop} />
       {children(shop, reload)}
     </>
   );

@@ -10,10 +10,11 @@ function QrPoster({ shop }) {
 
   useEffect(() => {
     const base = (process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "");
-    const link = `${base}/s/${shop.id}`;
+    // The short link (/ravi-tea) when the shop has one: an easier QR and easier to type. Both always work.
+    const link = shop.slug ? `${base}/${shop.slug}` : `${base}/s/${shop.id}`;
     setUrl(link);
     QRCode.toDataURL(link, { width: 600, margin: 1 }).then(setImg);
-  }, [shop.id]);
+  }, [shop.id, shop.slug]);
 
   const copy = async () => {
     await navigator.clipboard.writeText(url);

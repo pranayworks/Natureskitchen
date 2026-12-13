@@ -1,0 +1,211 @@
+import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isPlatformAdmin } from "@/lib/admin";
+import { cleanText } from "@/lib/secure";
+import { isUuid } from "@/lib/format";
+import { BUSINESS_TYPES, TYPE_KEYS } from "@/lib/businessTypes";
+import { slugify, validSlug } from "@/lib/slug";
+import { createVendor, getVendorStatus, vendorIdFor, cashfreeConfigured } from "@/lib/cashfree";
+import { addMonths, indiaToday } from "@/lib/dates";
+
+export const dynamic = "force-dynamic";
+const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+const isEmail = (e) => typeof e === "string" && e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const isPhone = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
+const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d).getTime());
+const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
+
+const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at";
+
+async function uniqueSlug(db, base) {
+  let s = validSlug(base) ? base : slugify(`${base}-shop`);
+  if (!validSlug(s)) s = `shop-${Math.random().toString(36).slice(2, 8)}`;
+  for (let i = 0; i < 50; i++) {
+    const candidate = i === 0 ? s : `${s.slice(0, 36)}-${i + 1}`;
+    const { data } = await db.from("shops").select("id").eq("slug", candidate).maybeSingle();
+    if (!data) return candidate;
+  }
+  return `${s.slice(0, 30)}-${Date.now().toString(36)}`;
+}
+
+// Finds the owner's account by email, or creates it (no password yet: they set one from the welcome link).
+async function ownerAccount(db, email) {
+  const created = await db.auth.admin.createUser({ email, email_confirm: true });
+  if (created.data?.user) return created.data.user;
+  const link = await db.auth.admin.generateLink({ type: "magiclink", email });
+  if (link.data?.user) return link.data.user;
+  throw new Error(created.error?.message || "Could not create the owner's account");
+}
+
+// One-time link the owner opens to set their password and land in their dashboard.
+async function welcomeLink(db, email) {
+  const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: `${site()}/welcome` } });
+  if (error || !data?.properties?.action_link) throw new Error(error?.message || "Could not make the login link");
+  return data.properties.action_link;
+}
+
+async function ownerEmails(db) {
+  const map = {};
+  for (let page = 1; page <= 10; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data?.users?.length) break;
+    for (const u of data.users) map[u.id] = u.email || "";
+    if (data.users.length < 1000) break;
+  }
+  return map;
+}
+
+// Clients list for the Paytoken team.
+export async function GET(req) {
+  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const db = supabaseAdmin();
+  const { data: shops, error } = await db.from("shops").select(COLS).order("created_at", { ascending: false }).limit(1000);
+  if (error) return fail("Could not load clients", 500);
+  const { data: pays } = await db.from("client_payments").select("id, shop_id, amount, paid_on, method, note").order("paid_on", { ascending: false }).limit(5000);
+  const emails = await ownerEmails(db);
+  const byShop = {};
+  for (const p of pays || []) (byShop[p.shop_id] ||= []).push(p);
+  return NextResponse.json({
+    today: indiaToday(),
+    cashfree: cashfreeConfigured(),
+    clients: (shops || []).map((s) => ({ ...s, owner_email: emails[s.owner_id] || "", payments: byShop[s.id] || [], total_paid: (byShop[s.id] || []).reduce((n, p) => n + p.amount, 0) })),
+  });
+}
+
+export async function POST(req) {
+  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const b = await req.json().catch(() => null);
+  if (!b || typeof b.action !== "string") return fail("Invalid request");
+  const db = supabaseAdmin();
+
+  if (b.action === "create") return createClient(db, b);
+
+  if (!isUuid(b.shopId)) return fail("Invalid shop");
+  const { data: shop } = await db.from("shops").select(COLS).eq("id", b.shopId).maybeSingle();
+  if (!shop) return fail("Shop not found", 404);
+  const update = async (patch, ok = {}) => {
+    const { error } = await db.from("shops").update(patch).eq("id", shop.id);
+    if (error) return fail(error.message.includes("slug") ? "That short link is taken or not allowed" : "Could not save", 400);
+    return NextResponse.json({ ok: true, ...ok });
+  };
+
+  switch (b.action) {
+    case "pause": return update({ suspended: true });
+    case "resume": return update({ suspended: false });
+
+    case "update": {
+      const patch = {};
+      if (b.planName !== undefined) patch.plan_name = cleanText(b.planName, 60);
+      if (b.planAmount !== undefined) { const n = Number(b.planAmount); if (!Number.isInteger(n) || n < 0 || n > 10000000) return fail("Invalid plan amount"); patch.plan_amount = n; }
+      if (b.paidUntil !== undefined) { if (b.paidUntil && !isDate(b.paidUntil)) return fail("Invalid date"); patch.paid_until = b.paidUntil || null; }
+      if (b.ownerPhone !== undefined) { if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Invalid phone"); patch.owner_phone = b.ownerPhone || ""; }
+      if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
+      if (b.businessType !== undefined) { if (!TYPE_KEYS.includes(b.businessType)) return fail("Invalid type"); patch.business_type = b.businessType; }
+      if (b.slug !== undefined) { if (!validSlug(b.slug)) return fail("Short link: 3–40 small letters, numbers or dashes, and not a website page name"); patch.slug = b.slug; }
+      if (b.paymentMode !== undefined) { if (!["test", "cashfree"].includes(b.paymentMode)) return fail("Invalid payment mode"); patch.payment_mode = b.paymentMode; }
+      if (b.splitPercent !== undefined) { const p = Number(b.splitPercent); if (!(p > 0 && p <= 100)) return fail("Shop's share must be between 0 and 100%"); patch.split_percent = Math.round(p * 100) / 100; }
+      if (!Object.keys(patch).length) return fail("Nothing to change");
+      return update(patch);
+    }
+
+    case "payment": {
+      const amount = Number(b.amount);
+      if (!Number.isInteger(amount) || amount <= 0 || amount > 10000000) return fail("Enter the amount received");
+      const paidOn = b.paidOn && isDate(b.paidOn) ? b.paidOn : indiaToday();
+      const months = Number(b.months || 0);
+      if (!Number.isInteger(months) || months < 0 || months > 36) return fail("Invalid months");
+      const { error } = await db.from("client_payments").insert({ shop_id: shop.id, amount, paid_on: paidOn, method: cleanText(b.method || "UPI", 30) || "UPI", note: cleanText(b.note, 200) });
+      if (error) return fail("Could not save the payment", 500);
+      if (!months) return NextResponse.json({ ok: true });
+      // Extend from the current end date, or from today if the plan already ran out.
+      const today = indiaToday();
+      const from = shop.paid_until && shop.paid_until > today ? shop.paid_until : today;
+      return update({ paid_until: addMonths(from, months), suspended: false }, { paidUntil: addMonths(from, months) });
+    }
+
+    case "link": {
+      const { data: owner } = await db.auth.admin.getUserById(shop.owner_id);
+      if (!owner?.user?.email) return fail("This shop has no owner email");
+      try { return NextResponse.json({ ok: true, link: await welcomeLink(db, owner.user.email) }); }
+      catch (e) { return fail(e.message, 500); }
+    }
+
+    case "payout": return payout(db, shop, b, update);
+
+    case "payoutStatus": {
+      if (!shop.cf_vendor_id) return fail("No bank account added yet");
+      try { const status = await getVendorStatus(shop.cf_vendor_id); return update({ cf_vendor_status: status }, { status }); }
+      catch (e) { return fail(e.message, 502); }
+    }
+
+    default: return fail("Unknown action");
+  }
+}
+
+async function createClient(db, b) {
+  const email = String(b.ownerEmail || "").trim().toLowerCase();
+  const name = cleanText(b.shopName, 80);
+  const type = TYPE_KEYS.includes(b.businessType) ? b.businessType : "tea";
+  if (!isEmail(email)) return fail("Enter the owner's email");
+  if (name.length < 2) return fail("Enter the shop name");
+  if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Enter a valid 10-digit phone, or leave it empty");
+  const planAmount = Number(b.planAmount || 0);
+  if (!Number.isInteger(planAmount) || planAmount < 0) return fail("Invalid plan amount");
+  if (b.paidUntil && !isDate(b.paidUntil)) return fail("Invalid date");
+
+  let owner;
+  try { owner = await ownerAccount(db, email); } catch (e) { return fail(e.message, 500); }
+  const slug = await uniqueSlug(db, b.slug && validSlug(b.slug) ? b.slug : slugify(name));
+
+  const { data: shop, error } = await db.from("shops").insert({
+    owner_id: owner.id, name, area: cleanText(b.area, 100), business_type: type, slug,
+    plan_name: cleanText(b.planName, 60), plan_amount: planAmount, paid_until: b.paidUntil || null,
+    owner_phone: b.ownerPhone || "", admin_note: cleanText(b.note, 500),
+  }).select("id, slug").single();
+  if (error) return fail("Could not create the shop", 500);
+
+  if (b.starterMenu !== false && BUSINESS_TYPES[type].menu.length) {
+    await db.from("menu_items").insert(BUSINESS_TYPES[type].menu.map(([n, c, p, counterOnly], i) => ({
+      shop_id: shop.id, name: n, category: c, price: p, counter_only: !!counterOnly, sort_order: i,
+    })));
+  }
+  let link = "";
+  try { link = await welcomeLink(db, email); } catch { /* the team can make a new link from the Clients page */ }
+  return NextResponse.json({ ok: true, shopId: shop.id, slug: shop.slug, link });
+}
+
+// Adds the shop's bank account (or UPI ID) to Cashfree Easy Split. Full numbers go only to Cashfree;
+// Paytoken keeps the last 4 digits so the team can tell accounts apart.
+async function payout(db, shop, b, update) {
+  if (!cashfreeConfigured()) return fail("Add the Cashfree keys in Vercel first");
+  const holder = cleanText(b.holder, 100);
+  const pan = String(b.pan || "").toUpperCase().trim();
+  const email = String(b.email || "").trim();
+  const phone = String(b.phone || shop.owner_phone || "");
+  if (holder.length < 3) return fail("Enter the account holder's name exactly as in the bank");
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) return fail("Enter a valid PAN, e.g. ABCDE1234F");
+  if (!isEmail(email)) return fail("Enter the owner's email");
+  if (!isPhone(phone)) return fail("Enter the owner's 10-digit phone");
+
+  let payoutInfo, last4;
+  if (b.kind === "upi") {
+    const vpa = String(b.vpa || "").trim();
+    if (!/^[a-zA-Z0-9.\-_]{2,80}@[a-zA-Z]{2,30}$/.test(vpa)) return fail("Enter a valid UPI ID, e.g. ravi@okaxis");
+    payoutInfo = { kind: "upi", vpa, holder };
+    last4 = vpa.split("@")[1].slice(0, 12);
+  } else {
+    const accountNumber = String(b.accountNumber || "").replace(/\s/g, "");
+    const ifsc = String(b.ifsc || "").toUpperCase().trim();
+    if (!/^\d{9,18}$/.test(accountNumber)) return fail("Enter a valid bank account number");
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return fail("Enter a valid IFSC, e.g. SBIN0001234");
+    payoutInfo = { kind: "bank", accountNumber, ifsc, holder };
+    last4 = accountNumber.slice(-4);
+  }
+  const vendorId = shop.cf_vendor_id || vendorIdFor(shop.id);
+  try {
+    const { status } = await createVendor({ vendorId, name: holder, email, phone, pan, payout: payoutInfo });
+    return update({ cf_vendor_id: vendorId, cf_vendor_status: status, payout_last4: last4 }, { status });
+  } catch (e) {
+    return fail(e.message, 502);
+  }
+}
