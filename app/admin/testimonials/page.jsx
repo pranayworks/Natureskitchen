@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useOwner } from "@/components/owner/useOwner";
-import OwnerHeader from "@/components/owner/OwnerHeader";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
+import { Panel, Empty, Notice } from "@/components/admin/ui";
+import { Plus, Camera, Eye, EyeOff, Trash2, Star, Quote } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
 // Private page for the Paytoken team: add real words from real shop owners (with their
@@ -77,51 +78,52 @@ export default function TestimonialsAdmin() {
   const toggle = async (t) => { await api("PATCH", { id: t.id, approved: !t.approved }); load(); };
   const remove = async (t) => { if (confirm(`Delete the quote from ${t.person_name}?`)) { await api("DELETE", null, `?id=${t.id}`); load(); } };
 
-  if (!user) return <main className="wrap" style={{ padding: 40 }}><p className="muted">Loading…</p></main>;
   return (
-    <>
-      <OwnerHeader email={user.email} />
-      <main className="wrap" style={{ padding: "20px 16px 60px", display: "grid", gap: 16, maxWidth: 820 }}>
-        <AdminNav current="/admin/testimonials" />
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <h1 style={{ fontSize: 30 }}>Testimonials</h1>
-          
-        </div>
-        <p className="muted" style={{ margin: 0 }}>Use real words from real shop owners, and ask their permission first, including for their photo. A clear face photo at their shop builds the most trust.</p>
-        {error && <p className="err">{error}</p>}
-        {!error && (
-          <form onSubmit={add} className="card mk-form">
-            <label>Owner's name<input required minLength={2} maxLength={60} value={f.personName} onChange={set("personName")} /></label>
+    <AdminShell title="Testimonials" subtitle="Real words from real shop owners, shown on the website. Ask their permission first, including for the photo.">
+      {error && <Notice tone="error">{error}</Notice>}
+      {msg && <Notice tone={/could|fail|short|needed/i.test(msg) ? "error" : "ok"}>{msg}</Notice>}
+      {!error && (
+        <Panel title="Add a testimonial" icon={Plus}>
+          <form onSubmit={add} className="ad-form">
+            <label>Owner&apos;s name<input required minLength={2} maxLength={60} value={f.personName} onChange={set("personName")} /></label>
             <label>Shop name<input required minLength={2} maxLength={80} value={f.shopName} onChange={set("shopName")} /></label>
-            <label className="full">Area<input maxLength={60} value={f.area} onChange={set("area")} placeholder="e.g. Ameerpet, Hyderabad" /></label>
-            <label>Stars<select value={f.rating} onChange={(e) => setF({ ...f, rating: Number(e.target.value) })}>
-              {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{"★".repeat(n)} ({n})</option>)}</select></label>
-            <label>Owner's photo (optional)<input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] || null)} /></label>
-            <label className="full row" style={{ gap: 8 }}><input type="checkbox" checked={f.approved} onChange={(e) => setF({ ...f, approved: e.target.checked })} style={{ width: 22, minHeight: 22 }} /> Show on the website now</label>
+            <label>Area<input maxLength={60} value={f.area} onChange={set("area")} placeholder="e.g. Ameerpet, Hyderabad" /></label>
+            <label>Rating<select value={f.rating} onChange={(e) => setF({ ...f, rating: Number(e.target.value) })}>
+              {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} star{n > 1 ? "s" : ""}</option>)}</select></label>
+            <label>Owner&apos;s photo (optional)<input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] || null)} style={{ paddingTop: 6 }} /></label>
             <label className="full">What they said<textarea required minLength={10} maxLength={400} rows={3} value={f.quote} onChange={set("quote")} /></label>
-            {msg && <p className="full muted" role="status" style={{ margin: 0 }}>{msg}</p>}
-            <button className="btn-red full">Add testimonial</button>
+            <label className="full check"><input type="checkbox" checked={f.approved} onChange={(e) => setF({ ...f, approved: e.target.checked })} /> Show on the website now</label>
+            <div className="ad-form-actions"><button className="ad-btn primary"><Plus size={16} /> Add testimonial</button></div>
           </form>
-        )}
-        {list && list.length === 0 && <p className="card muted">No testimonials yet. Until you add one, the website shows &quot;Be one of the first shops in your area&quot;.</p>}
-        {(list || []).map((t) => (
-          <div key={t.id} className="card" style={{ display: "grid", gap: 8 }}>
-            <div className="row" style={{ flexWrap: "nowrap" }}>
-              {t.photo_url ? <img src={t.photo_url} alt="" width={56} height={56} style={{ borderRadius: "50%", objectFit: "cover" }} />
-                : <div className="avatar" aria-hidden="true">{t.person_name[0]}</div>}
-              <span style={{ color: "#e0a100" }}>{"★".repeat(t.rating || 5)}</span>
+        </Panel>
+      )}
+      <Panel title={`${(list || []).length} testimonial${(list || []).length === 1 ? "" : "s"}`} icon={Quote}>
+        <div style={{ margin: "-14px -16px" }}>
+          {list && list.length === 0 && <Empty icon={Quote} title="No testimonials yet">Until you add one, the website shows “Be one of the first shops in your area”.</Empty>}
+          {(list || []).map((t) => (
+            <div key={t.id} className="ad-row">
+              <div className="ad-row-head">
+                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                  {t.photo_url ? <img src={t.photo_url} alt="" className="ad-avatar" /> : <span className="ad-avatar">{t.person_name[0]}</span>}
+                  <div>
+                    <div className="ad-row-title">{t.person_name}</div>
+                    <div className="ad-row-sub"><span>{t.shop_name}{t.area ? `, ${t.area}` : ""}</span>
+                      <span className="ad-stars" aria-label={`${t.rating || 5} stars`}>{Array.from({ length: t.rating || 5 }, (_, i) => <Star key={i} size={14} fill="currentColor" strokeWidth={0} />)}</span></div>
+                  </div>
+                </div>
+                <span className={`ad-badge tone-${t.approved ? "green" : "gray"}`}>{t.approved ? "On website" : "Hidden"}</span>
+              </div>
+              <p style={{ margin: 0 }}>“{t.quote}”</p>
+              <div className="ad-actions">
+                <button className={`ad-btn small${t.approved ? "" : " success"}`} onClick={() => toggle(t)}>{t.approved ? <><EyeOff size={14} /> Hide from website</> : <><Eye size={14} /> Show on website</>}</button>
+                <label className="ad-btn small" style={{ cursor: "pointer" }}><Camera size={14} /> {t.photo_url ? "Change photo" : "Add photo"}
+                  <input type="file" accept="image/*" hidden onChange={(e) => changePhoto(t, e.target.files?.[0])} /></label>
+                <button className="ad-btn small danger" onClick={() => remove(t)}><Trash2 size={14} /> Delete</button>
+              </div>
             </div>
-            <div>“{t.quote}”</div>
-            <div className="muted">— {t.person_name}, {t.shop_name}{t.area ? `, ${t.area}` : ""}</div>
-            <div className="row">
-              <button className={t.approved ? "btn-ok" : "btn-soft"} onClick={() => toggle(t)}>{t.approved ? "✓ Showing on website" : "Show on website"}</button>
-              <label className="btn btn-soft" style={{ cursor: "pointer" }}>📷 {t.photo_url ? "Change photo" : "Add photo"}
-                <input type="file" accept="image/*" hidden onChange={(e) => changePhoto(t, e.target.files?.[0])} /></label>
-              <button className="btn-soft" onClick={() => remove(t)}>Delete</button>
-            </div>
-          </div>
-        ))}
-      </main>
-    </>
+          ))}
+        </div>
+      </Panel>
+    </AdminShell>
   );
 }
