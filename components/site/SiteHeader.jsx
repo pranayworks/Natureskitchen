@@ -1,8 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PRODUCTS, STATUS } from "@/lib/products";
 
 const LINKS = [
   ["/features", "Features"],
@@ -12,46 +11,23 @@ const LINKS = [
   ["/about", "About"],
 ];
 
-// Website menu bar: links to each page, a Products dropdown, and a phone menu.
+// Website menu bar: links to each page, and a phone menu.
 export default function SiteHeader() {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
-  const [products, setProducts] = useState(false);
-  const ref = useRef(null);
 
-  useEffect(() => { setMenu(false); setProducts(false); }, [path]);
+  useEffect(() => { setMenu(false); }, [path]);
   useEffect(() => {
-    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setProducts(false); };
-    const esc = (e) => { if (e.key === "Escape") { setProducts(false); setMenu(false); } };
-    document.addEventListener("click", close);
+    const esc = (e) => { if (e.key === "Escape") setMenu(false); };
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", esc); };
+    return () => document.removeEventListener("keydown", esc);
   }, []);
-
-  const productList = (
-    <ul className="prod-list">
-      {PRODUCTS.map((p) => (
-        <li key={p.key}>
-          <Link href={p.href || `/roadmap#${p.key}`}>
-            <span aria-hidden="true" className="prod-icon">{p.icon}</span>
-            <span><strong>{p.name}</strong> <span className={`pill s-${p.status}`}>{STATUS[p.status]}</span><br /><small>{p.line}</small></span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
 
   return (
     <header className="mk-nav">
       <div className="wrap">
         <Link href="/" className="mk-logo">Pay<span>token</span></Link>
-        <nav aria-label="Main" className="nav-desktop" ref={ref}>
-          <div className="nav-drop">
-            <button type="button" aria-expanded={products} onClick={(e) => { e.stopPropagation(); setProducts((v) => !v); }}>
-              Products <span aria-hidden="true">{products ? "▴" : "▾"}</span>
-            </button>
-            {products && <div className="drop-panel">{productList}</div>}
-          </div>
+        <nav aria-label="Main" className="nav-desktop">
           {LINKS.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
         </nav>
         <div className="row" style={{ gap: 8 }}>
@@ -67,7 +43,6 @@ export default function SiteHeader() {
           <Link href="/refer">Refer a shop</Link>
           <Link href="/contact">Contact</Link>
           <Link href="/dashboard">Shop login</Link>
-          <div className="nav-mobile-products"><strong>Products</strong>{productList}</div>
         </nav>
       )}
     </header>

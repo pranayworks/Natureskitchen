@@ -1,6 +1,5 @@
 import PageShell from "@/components/site/PageShell";
 import NextSteps from "@/components/site/NextSteps";
-import { PRODUCTS, STATUS } from "@/lib/products";
 import { whatsappSalesLink } from "@/lib/site";
 
 export const metadata = { title: "Roadmap & what's new · Paytoken", description: "What Paytoken does today, what we're building next, and every update we ship." };
@@ -31,40 +30,18 @@ const NEXT_IDEAS = ["Combo deals (Tea + Samosa ₹25)", "Day-end cash tally", "M
 
 export default function RoadmapPage() {
   const wa = whatsappSalesLink("Hi Paytoken! A feature I'd love for my shop: ");
-  const group = (s) => PRODUCTS.filter((p) => p.status === s);
   return (
-    <PageShell title="Roadmap & what's new" sub="What works today, what we're building next, and every update we ship. Shop owners shape this list.">
+    <PageShell title="Roadmap & what's new" sub="Every update we ship, and the ideas we're working on. Shop owners shape this list.">
       <section className="mk-sec">
         <div className="wrap">
-          <h2>The Paytoken family</h2>
-          <p className="sub">One app that grows with your shop. Start with Order; add the rest as they arrive.</p>
-          <div className="road">
-            {["live", "next", "planned"].map((s) => (
-              <div key={s} className="road-col">
-                <h3><span className={`pill s-${s}`}>{STATUS[s]}</span></h3>
-                {group(s).map((p) => (
-                  <div key={p.key} id={p.key} className={`card road-card s-${s}`}>
-                    <div style={{ fontSize: 30 }} aria-hidden="true">{p.icon}</div>
-                    <strong>{p.name}</strong>
-                    <span className="muted">{p.line}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mk-sec mk-alt">
-        <div className="wrap">
-          <h2>Smaller ideas we&apos;re exploring</h2>
+          <h2>Ideas we&apos;re exploring</h2>
           <p className="sub">Tell us which one you want first. The most-asked gets built first.</p>
           <div className="row">{NEXT_IDEAS.map((i) => <span key={i} className="chip" style={{ display: "inline-flex", alignItems: "center" }}>💡 {i}</span>)}</div>
           {wa && <div className="mk-cta"><a href={wa} target="_blank" rel="noreferrer" className="btn" style={{ background: "#25d366", color: "#08321a" }}>💬 Suggest a feature on WhatsApp</a></div>}
         </div>
       </section>
 
-      <section className="mk-sec">
+      <section className="mk-sec mk-alt">
         <div className="wrap" style={{ maxWidth: 820 }}>
           <h2>What&apos;s new</h2>
           <p className="sub">Every update, newest first. Your shop gets them automatically, with nothing to install.</p>

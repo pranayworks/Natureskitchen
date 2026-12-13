@@ -203,18 +203,11 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .stars { color: #e0a100; font-size: 20px; letter-spacing: 2px; }
 .stars span { color: var(--line); }
 
-/* Website menu bar, Products dropdown and phone menu */
+/* Website menu bar and phone menu */
+.mk-nav .nav-desktop > a { text-decoration: none; color: #fff; opacity: .92; padding: 8px 10px; border-radius: 10px; font-weight: 600; font-size: 15px; }
+.mk-nav .nav-desktop > a:hover, .mk-nav .nav-desktop > a[aria-current="page"] { background: rgb(255 255 255 / .14); opacity: 1; }
 .mk-nav .nav-desktop { display: flex; align-items: center; gap: 4px; }
-.mk-nav .nav-desktop > a, .nav-drop > button { text-decoration: none; color: #fff; opacity: .92; padding: 8px 10px; border-radius: 10px; font-weight: 600; font-size: 15px; background: none; min-height: 40px; }
-.mk-nav .nav-desktop > a:hover, .nav-drop > button:hover, .mk-nav .nav-desktop > a[aria-current="page"] { background: rgb(255 255 255 / .14); opacity: 1; }
-.nav-drop { position: relative; }
-.drop-panel { position: absolute; top: calc(100% + 8px); left: 0; width: 380px; background: var(--card); color: var(--ink); border-radius: 16px; box-shadow: 0 18px 50px rgb(0 0 0 / .25); padding: 8px; z-index: 30; animation: fade .15s ease-out; }
-.prod-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.prod-list a { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border-radius: 12px; text-decoration: none; color: var(--ink); }
-.prod-list a:hover { background: var(--soft); }
-.prod-list small { color: var(--mute); font-size: 13px; }
-.prod-icon { font-size: 24px; line-height: 1.2; }
-.pill { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; vertical-align: middle; letter-spacing: .3px; }
+.mk-nav .nav-desktop > a, .mk-nav .nav-desktop > a:hover, .pill { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; vertical-align: middle; letter-spacing: .3px; }
 .pill.s-live { background: var(--ok); color: #fff; }
 .pill.s-next { background: var(--tur); color: #22110c; }
 .pill.s-planned { background: var(--line); color: var(--ink); }
@@ -222,8 +215,6 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .mk-nav .nav-mobile { display: grid; gap: 2px; padding: 8px 16px 16px; background: var(--red); max-height: calc(100vh - 60px); overflow: auto; }
 .mk-nav .nav-mobile > a { color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; padding: 12px 8px; border-bottom: 1px solid rgb(255 255 255 / .15); }
 .mk-nav .nav-mobile > a[aria-current="page"] { color: var(--tur); }
-.nav-mobile-products { background: var(--card); color: var(--ink); border-radius: 14px; padding: 12px 8px 4px; margin-top: 10px; }
-.nav-mobile-products > strong { padding: 0 10px; }
 @media (max-width: 1020px) { .mk-nav .nav-desktop { display: none; } .nav-burger { display: inline-flex; align-items: center; justify-content: center; } }
 @media (max-width: 520px) { .nav-login { display: none !important; } }
 
@@ -234,15 +225,6 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .mk-explore { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 .mk-explore a { display: grid; gap: 6px; text-decoration: none; transition: transform .15s ease, border-color .15s ease; }
 .mk-explore a:hover { transform: translateY(-2px); border-color: var(--red); }
-.road { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; }
-.road-col { display: grid; gap: 10px; }
-.road-col h3 { font-size: 18px; }
-.road-col .pill { font-size: 14px; padding: 4px 12px; }
-.road-card { display: grid; gap: 4px; scroll-margin-top: 90px; }
-.road-card.s-live { border-left: 6px solid var(--ok); }
-.road-card.s-next { border-left: 6px solid var(--tur); }
-.road-card.s-planned { border-left: 6px solid var(--line); }
-.road-card:target { outline: 3px solid var(--red); }
 .timeline { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 3px solid var(--line); display: grid; gap: 22px; }
 .timeline > li { position: relative; }
 .timeline > li::before { content: ""; position: absolute; left: -31px; top: 4px; width: 15px; height: 15px; border-radius: 50%; background: var(--red); border: 3px solid var(--bg); }

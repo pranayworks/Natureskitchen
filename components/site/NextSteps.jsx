@@ -6,7 +6,7 @@ export default function NextSteps({ hide = [] }) {
     ["/features", "🧩", "All features", "Everything Paytoken does for you and your customers."],
     ["/why-paytoken", "🏆", "Why Paytoken", "How we compare with QR stickers and billing software."],
     ["/pricing", "💰", "Pricing & khata calculator", "See how much khata costs you today."],
-    ["/roadmap", "🗺️", "Roadmap", "What's live now and what we're building next."],
+    ["/roadmap", "🗺️", "Roadmap", "Every update we ship, and what's coming."],
   ].filter(([href]) => !hide.includes(href));
   return (
     <section className="mk-sec mk-alt">
