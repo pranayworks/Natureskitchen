@@ -17,8 +17,17 @@ export default function KotSlip({ order, shopName }) {
         </div>
       ))}
       <div style={{ borderTop: "1px dashed #000" }} />
-      <div style={{ ...line, fontWeight: 700 }}><span>PAID</span><span>{rupees(order.amount)}</span></div>
-      <div style={{ textAlign: "center" }}>{order.payment_ref}</div>
+      {order.payment_mode === "cash" && !order.cash_received_at ? (
+        <>
+          <div style={{ ...line, fontWeight: 700, fontSize: 16 }}><span>CASH - COLLECT</span><span>{rupees(order.amount)}</span></div>
+          <div style={{ textAlign: "center", fontWeight: 700 }}>** COLLECT CASH BEFORE HANDING OVER **</div>
+        </>
+      ) : (
+        <>
+          <div style={{ ...line, fontWeight: 700 }}><span>{order.payment_mode === "cash" ? "PAID (CASH)" : "PAID"}</span><span>{rupees(order.amount)}</span></div>
+          {order.payment_mode !== "cash" && <div style={{ textAlign: "center" }}>{order.payment_ref}</div>}
+        </>
+      )}
     </div>
   );
 }

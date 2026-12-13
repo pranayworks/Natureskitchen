@@ -69,7 +69,8 @@ function TokenView({ orderId }) {
   if (!o) return <p className="muted">{t.loading}</p>;
 
   const step = o.status === "handed_over" ? 4 : o.status === "paid" ? (o.ready ? 3 : 2) : 0;
-  const steps = [t.stepPaid, t.stepPreparing, t.stepReady, t.stepCollected];
+  const cash = o.paymentMode === "cash";
+  const steps = [cash && o.cashDue ? t.stepOrdered : t.stepPaid, t.stepPreparing, t.stepReady, t.stepCollected];
 
   return (
     <div className="card" style={{ textAlign: "center", padding: 22 }}>
@@ -95,6 +96,12 @@ function TokenView({ orderId }) {
       )}
 
       {o.status === "awaiting_payment" && <p style={{ fontWeight: 600 }}>{t.waitingPay}</p>}
+      {o.cashDue && (
+        <div className="cash-due" role="alert">
+          <div className="cash-due-title">💵 {t.cashDue(rupees(o.amount))}</div>
+          <div>{t.cashDueNote}</div>
+        </div>
+      )}
       {o.status === "paid" && !o.ready && (
         <div role="status" style={{ margin: "10px 0" }}>
           {o.etaMin && (
@@ -123,7 +130,7 @@ function TokenView({ orderId }) {
         ))}
       </ul>
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 18 }}>
-        <span>{o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
+        <span>{o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>{t.ref} {o.paymentRef}</p>}
       {o.status === "handed_over" && o.canRate && <Feedback orderId={orderId} code={code} reviewUrl={o.reviewUrl} t={t} />}

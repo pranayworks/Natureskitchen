@@ -4,28 +4,50 @@ import { indiaTime, rupees } from "@/lib/format";
 import { handOver } from "@/components/kot/TokenMatch";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
-// One paid order on the KOT screen.
+// One order on the KOT screen.
+// Online orders: Ready -> Hand over.
+// Cash orders:   Ready -> Cash received -> Hand over (hand over is locked until cash is collected).
 export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
   const ready = !!order.ready_at;
+  const cash = order.payment_mode === "cash";
+  const cashDue = cash && !order.cash_received_at;
 
-  const markReady = async () => {
-    const { data, error } = await supabaseBrowser().rpc("mark_ready", { p_shop_id: shopId, p_token: order.token });
-    if (error || !data?.ok) setMsg(error?.message || data?.message);
+  const rpc = async (name, okMsg = "") => {
+    setBusy(true);
+    const { data, error } = await supabaseBrowser().rpc(name, { p_shop_id: shopId, p_token: order.token });
+    setMsg(error || !data?.ok ? error?.message || data?.message : okMsg);
+    setBusy(false);
     onDone();
   };
   const done = async () => {
+    setBusy(true);
     const r = await handOver(shopId, order.token);
     setMsg(r.ok ? "" : r.message);
+    setBusy(false);
     onDone();
   };
+  const cancel = () => {
+    if (window.confirm(`Cancel token #${order.token}? Only do this if the customer never came to pay.`)) rpc("cancel_cash_order");
+  };
 
+  const edge = cashDue ? "#f5b301" : ready ? "var(--ok)" : "var(--tur)";
   return (
-    <div className="card" style={{ borderLeft: `8px solid ${ready ? "var(--ok)" : "var(--tur)"}`, display: "flex", flexDirection: "column", gap: 10 }}>
+    <div className="card" style={{ borderLeft: `8px solid ${edge}`, display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ fontSize: 36, fontWeight: 800, color: "var(--red)" }}>#{order.token}</span>
-        <span className="muted" style={{ fontSize: 14 }}>{indiaTime(order.paid_at)} · Paid {rupees(order.amount)}</span>
+        <span className="muted" style={{ fontSize: 14 }}>
+          {indiaTime(order.paid_at)} · {cashDue ? `Cash ${rupees(order.amount)}` : cash ? `Cash paid ${rupees(order.amount)}` : `Paid ${rupees(order.amount)}`}
+        </span>
       </div>
+      {cashDue && (
+        <div className="kot-cash" role="note">
+          <strong>💵 CASH ORDER · collect {rupees(order.amount)}</strong>
+          <span>Customer pays at the counter. Hand over only after you take the cash.</span>
+        </div>
+      )}
+      {cash && !cashDue && <span className="okmsg" style={{ fontSize: 14 }}>✓ Cash {rupees(order.amount)} received</span>}
       {ready && <span className="okmsg" style={{ fontSize: 14 }}>Ready · customer notified</span>}
       <ul style={{ margin: 0, paddingLeft: 20 }}>
         {order.items.map((i, idx) => (
@@ -35,11 +57,20 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           </li>
         ))}
       </ul>
-      {msg && <p className="err" style={{ margin: 0 }}>{msg}</p>}
+      {msg && <p className={msg.startsWith("Cash") ? "okmsg" : "err"} style={{ margin: 0 }}>{msg}</p>}
       <div className="row" style={{ marginTop: "auto" }}>
         <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>Print</button>
-        {!ready && <button className="btn-tur" onClick={markReady}>Ready</button>}
-        <button className="btn-ok" style={{ flex: 1 }} onClick={done}>Hand over #{order.token}</button>
+        {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>Ready</button>}
+        {cashDue ? (
+          <>
+            <button className="btn-cash" style={{ flex: 1 }} disabled={busy} onClick={() => rpc("mark_cash_received", "Cash received. You can hand it over now.")}>
+              💵 Cash received {rupees(order.amount)}
+            </button>
+            <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid cash token ${order.token}`}>Cancel</button>
+          </>
+        ) : (
+          <button className="btn-ok" style={{ flex: 1 }} disabled={busy} onClick={done}>Hand over #{order.token}</button>
+        )}
       </div>
     </div>
   );

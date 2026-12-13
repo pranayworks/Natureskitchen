@@ -21,7 +21,7 @@ export async function POST(req) {
   if (!isUuid(shopId) || !lines) return fail("Invalid order", 400, "invalid");
 
   const db = supabaseAdmin();
-  const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent").eq("id", shopId).maybeSingle();
+  const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash").eq("id", shopId).maybeSingle();
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -43,13 +43,38 @@ export async function POST(req) {
   const { items, amount } = priceOrder(lines, menu || []);
   if (!items.length || amount <= 0) return fail("None of these items can be ordered online.", 400, "notOrderable");
 
+  // Cash at the counter: a token right away; staff collect the cash before handing over.
+  const payCash = body?.pay === "cash";
+  if (payCash && shop.allow_cash === false) return fail("This shop doesn't take cash orders by QR. Please pay by UPI.", 400, "noCash");
+  const client = clientHash(req);
+  if (payCash) {
+    // Stops fake cash orders: one phone can have at most 3 cash orders waiting for payment.
+    const { count: open } = await db
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("client_hash", client)
+      .eq("shop_id", shopId)
+      .eq("payment_mode", "cash")
+      .eq("status", "paid")
+      .is("cash_received_at", null);
+    if ((open || 0) >= 3) return fail("You already have cash orders waiting. Please pay for them at the counter first.", 429, "cashLimit");
+    const { data: cashOrder, error: cashErr } = await db
+      .from("orders")
+      .insert({ shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client })
+      .select("id, access_code")
+      .single();
+    if (cashErr) return fail("Could not create the order", 500, "failed");
+    const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: cashOrder.id, p_mode: "cash", p_ref: "CASH" });
+    if (tokErr) return fail("Could not create the order", 500, "failed");
+    return NextResponse.json({ orderId: cashOrder.id, code: cashOrder.access_code, mode: "cash", amount, items });
+  }
+
   const mode = shop.payment_mode;
   if (mode === "phonepe" && !phonepeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
   if (mode === "cashfree" && !cashfreeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
   if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.", 400, "phone");
 
   // Flood guard: one device can't pile up more than 8 unpaid orders in 10 minutes.
-  const client = clientHash(req);
   const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const { count: recent } = await db
     .from("orders")

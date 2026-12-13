@@ -52,6 +52,8 @@ export default function SalesReport({ shop }) {
     ["Orders", t.orders, `Yesterday ${r.yesterday.orders} · Last week ${r.last_week.orders}`],
     ["Average bill", rupees(t.orders ? Math.round(t.revenue / t.orders) : 0), "Per paid order"],
     ["Feedback", `👍 ${r.feedback?.up || 0}  👎 ${r.feedback?.down || 0}`, "From customers today"],
+    ...(r.split ? [["Cash vs UPI", `💵 ${rupees(r.split.cash)} · 📲 ${rupees(r.split.online)}`, "Cash counts only after staff tap \"Cash received\""]] : []),
+    ...(r.cash_pending?.orders ? [["Cash not collected", rupees(r.cash_pending.amount), `${r.cash_pending.orders} cash order(s) still waiting at the counter`]] : []),
   ];
 
   return (

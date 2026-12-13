@@ -12,7 +12,10 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phone, setPhone] = useState("");
-  const needsPhone = shop.payment_mode === "cashfree";
+  const cashAllowed = shop.allow_cash !== false;
+  const [method, setMethod] = useState("upi"); // "upi" | "cash"
+  const payCash = cashAllowed && method === "cash";
+  const needsPhone = shop.payment_mode === "cashfree" && !payCash;
   const total = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
 
   useEffect(() => {
@@ -30,6 +33,7 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           shopId: shop.id,
+          pay: payCash ? "cash" : "upi",
           phone: needsPhone ? phone : undefined,
           lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes })),
         }),
@@ -41,6 +45,7 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
         const names = lines.filter((l) => gone.includes(l.item.id)).map((l) => l.item.name).filter((n, i, a) => a.indexOf(n) === i).join(", ");
         throw new Error(errorText(t, order, names));
       }
+      if (order.mode === "cash") return await onPaid(order, {}); // token straight away; pay at the counter
       if (order.mode === "phonepe") return await onPaid(order, { redirect: order.redirectUrl });
       if (order.mode === "cashfree") return await onPaid(order, { cashfree: { paymentSessionId: order.paymentSessionId, env: order.cashfreeEnv } });
       const r = await fetch(`/api/orders/${order.orderId}/test-pay`, {
@@ -86,6 +91,19 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 20, margin: "14px 0 6px" }}>
         <span>{t.total}</span><span>{rupees(total)}</span>
       </div>
+      {cashAllowed && (
+        <fieldset className="pay-choice" disabled={busy}>
+          <legend>{t.payHow}</legend>
+          <label className={method === "upi" ? "on" : ""}>
+            <input type="radio" name="pay" value="upi" checked={method === "upi"} onChange={() => setMethod("upi")} />
+            <span><strong>📲 {t.payUpi}</strong><small>{t.payUpiSub}</small></span>
+          </label>
+          <label className={method === "cash" ? "on" : ""}>
+            <input type="radio" name="pay" value="cash" checked={method === "cash"} onChange={() => setMethod("cash")} />
+            <span><strong>💵 {t.payCash}</strong><small>{t.payCashSub}</small></span>
+          </label>
+        </fieldset>
+      )}
       {needsPhone && (
         <label style={{ display: "block", margin: "6px 0 12px", fontSize: 14, fontWeight: 600 }}>
           {t.phone}
@@ -94,12 +112,12 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
             style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />
         </label>
       )}
-      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{shop.payment_mode === "test" ? t.testPay : t.tokenNote}</p>
+      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{payCash ? t.cashNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</p>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">
         <button className="btn-soft" onClick={onClose} disabled={busy}>{t.addMore}</button>
         <button className="btn-ok" style={{ flex: 1, fontSize: 17, minHeight: 50 }} onClick={pay} disabled={busy || !lines.length}>
-          {busy ? t.processing : t.pay(rupees(total))}
+          {busy ? t.processing : payCash ? t.placeCash(rupees(total)) : t.pay(rupees(total))}
         </button>
       </div>
     </Sheet>

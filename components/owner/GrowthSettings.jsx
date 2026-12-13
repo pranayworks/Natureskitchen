@@ -17,6 +17,16 @@ export default function GrowthSettings({ shop, items, onChange }) {
 
   return (
     <div className="card" style={{ display: "grid", gap: 14 }}>
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+        <input type="checkbox" checked={shop.allow_cash !== false} style={{ width: 22, height: 22, minHeight: 0, marginTop: 2 }}
+          onChange={(e) => save({ allow_cash: e.target.checked }, e.target.checked ? "Cash orders turned on." : "Cash orders turned off. Customers must pay by UPI.")} />
+        <span style={{ display: "grid", gap: 2 }}>
+          <strong>Allow &quot;Pay cash at counter&quot;</strong>
+          <span className="muted" style={{ fontSize: 14 }}>
+            Customers get a token now and pay cash when they collect. Staff must tap &quot;Cash received&quot; before they can hand over.
+          </span>
+        </span>
+      </label>
       <label style={{ display: "grid", gap: 4 }}>
         <strong>Cart suggestion</strong>
         <span className="muted" style={{ fontSize: 14 }}>Shown in every cart before paying, e.g. &quot;Add Osmania biscuit for ₹10?&quot;</span>

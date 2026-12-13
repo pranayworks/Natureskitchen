@@ -14,7 +14,7 @@ export async function GET(_req, { params }) {
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await db
     .from("shops")
-    .select("id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type")
+    .select("id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash")
     .eq("id", shopId)
     .maybeSingle();
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
