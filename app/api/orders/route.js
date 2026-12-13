@@ -5,11 +5,12 @@ import { validateLines, priceOrder } from "@/lib/order";
 import { createPayment, phonepeConfigured } from "@/lib/phonepe";
 import { createCashfreeOrder, cashfreeConfigured } from "@/lib/cashfree";
 import { clientHash } from "@/lib/secure";
-import { isOpenAt, nextOpening } from "@/lib/hours";
+import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
 
 export const dynamic = "force-dynamic";
 
-const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+// Every refusal has a code, so the customer's phone can show it in their language.
+const fail = (message, status = 400, code = "invalid", extra = {}) => NextResponse.json({ error: message, code, ...extra }, { status });
 const isMobile = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 
 // Customer places an order. The server sets the prices from the database.
@@ -17,16 +18,16 @@ export async function POST(req) {
   const body = await req.json().catch(() => null);
   const shopId = body?.shopId;
   const lines = validateLines(body?.lines);
-  if (!isUuid(shopId) || !lines) return fail("Invalid order");
+  if (!isUuid(shopId) || !lines) return fail("Invalid order", 400, "invalid");
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await db.from("shops").select("id, payment_mode, accepting_orders, opens_at, closes_at, closed_days").eq("id", shopId).maybeSingle();
-  if (shopError) return fail("Could not load the shop", 500);
-  if (!shop) return fail("Shop not found", 404);
-  if (!shop.accepting_orders) return fail("This shop is not taking QR orders right now. Please order at the counter.");
+  if (shopError) return fail("Could not load the shop", 500, "failed");
+  if (!shop) return fail("Shop not found", 404, "invalid");
+  if (!shop.accepting_orders) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
   if (!isOpenAt(shop)) {
     const next = nextOpening(shop);
-    return fail(`The shop is closed now.${next ? ` It opens ${next}.` : ""}`, 409);
+    return fail(`The shop is closed now.${next ? ` It opens ${next}.` : ""}`, 409, "closed", { next: nextOpeningParts(shop) });
   }
 
   const { data: menu } = await db.from("menu_items").select("id, name, price, available, counter_only").eq("shop_id", shopId);
@@ -34,17 +35,17 @@ export async function POST(req) {
   const soldOut = [...new Set(lines.map((l) => (menu || []).find((m) => m.id === l.itemId)).filter((m) => m && !m.available))];
   if (soldOut.length) {
     return NextResponse.json(
-      { error: `Sorry, ${soldOut.map((m) => m.name).join(", ")} just sold out. We've removed it from your cart.`, soldOut: soldOut.map((m) => m.id) },
+      { error: `Sorry, ${soldOut.map((m) => m.name).join(", ")} just sold out. We've removed it from your cart.`, code: "soldOut", soldOut: soldOut.map((m) => m.id) },
       { status: 409 },
     );
   }
   const { items, amount } = priceOrder(lines, menu || []);
-  if (!items.length || amount <= 0) return fail("None of these items can be ordered online.");
+  if (!items.length || amount <= 0) return fail("None of these items can be ordered online.", 400, "notOrderable");
 
   const mode = shop.payment_mode;
-  if (mode === "phonepe" && !phonepeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503);
-  if (mode === "cashfree" && !cashfreeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503);
-  if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.");
+  if (mode === "phonepe" && !phonepeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
+  if (mode === "cashfree" && !cashfreeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
+  if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.", 400, "phone");
 
   // Flood guard: one device can't pile up more than 8 unpaid orders in 10 minutes.
   const client = clientHash(req);
@@ -55,14 +56,14 @@ export async function POST(req) {
     .eq("client_hash", client)
     .eq("status", "awaiting_payment")
     .gte("created_at", since);
-  if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429);
+  if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429, "tooMany");
 
   const { data: order, error } = await db
     .from("orders")
     .insert({ shop_id: shopId, items, amount, payment_mode: mode, client_hash: client })
     .select("id, access_code")
     .single();
-  if (error) return fail("Could not create the order", 500);
+  if (error) return fail("Could not create the order", 500, "failed");
 
   if (mode === "test") {
     return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "test", amount, items });
@@ -84,6 +85,6 @@ export async function POST(req) {
     return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "phonepe", redirectUrl: pay.redirectUrl });
   } catch {
     await db.from("orders").update({ status: "cancelled" }).eq("id", order.id);
-    return fail("Payment could not start. Please try again.", 502);
+    return fail("Payment could not start. Please try again.", 502, "failed");
   }
 }

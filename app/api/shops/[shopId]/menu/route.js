@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid, indiaToday } from "@/lib/format";
 import { popularItemIds } from "@/lib/order";
-import { isOpenAt, nextOpening, hoursText, indiaClock } from "@/lib/hours";
+import { isOpenAt, nextOpening, nextOpeningParts, hoursText, indiaClock } from "@/lib/hours";
 import { suggestForHour } from "@/lib/suggest";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export async function GET(_req, { params }) {
   const now = new Date();
   const suggest = suggestForHour(recent || [], items, Math.floor(indiaClock(now).min / 60));
   const open = isOpenAt(shop, now);
-  const hours = { open, opensNext: open ? "" : nextOpening(shop, now), text: hoursText(shop) };
+  const hours = { open, opensNext: open ? "" : nextOpening(shop, now), next: open ? null : nextOpeningParts(shop, now), text: hoursText(shop) };
 
   // Cached at Vercel's edge for 15 s: in a rush, hundreds of phones opening the menu
   // cost one server call per 15 s instead of one each. Menu edits show within ~15 s.

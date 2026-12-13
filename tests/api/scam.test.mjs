@@ -254,3 +254,15 @@ test("menu sends time-based suggestions and hides sold-out items", async () => {
   assert.ok(!m.json.items.some((i) => i.id === "gone"));
   assert.equal(m.json.hours.open, true, "no hours set: open");
 });
+
+test("every refusal from the order API carries a code the phone can translate", async () => {
+  const cases = [
+    await place({ shopId: SHOP, lines: "nope" }),
+    await place({ shopId: SHOP, lines: [{ itemId: "cig", qty: 1 }] }),
+    await place({ shopId: SHOP, lines: [{ itemId: "gone", qty: 1 }] }),
+  ];
+  db.shops[0].accepting_orders = false;
+  cases.push(await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] }));
+  for (const r of cases) assert.match(r.json.code, /^(invalid|notOrderable|soldOut|paused)$/, JSON.stringify(r.json));
+  assert.deepEqual(cases.map((r) => r.json.code), ["invalid", "notOrderable", "soldOut", "paused"]);
+});

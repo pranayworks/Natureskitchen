@@ -18,7 +18,7 @@ const usualKey = (shopId) => `nk_usual_${shopId}`;
 export default function CustomerMenu({ params }) {
   const { shopId } = use(params);
   const router = useRouter();
-  const { lang, setLang, t, noteLabel } = useLang();
+  const { lang, setLang, t, noteLabel, tr } = useLang();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [cat, setCat] = useState("All");
@@ -30,13 +30,15 @@ export default function CustomerMenu({ params }) {
 
   useEffect(() => {
     fetch(`/api/shops/${shopId}/menu`)
-      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error((await r.json()).error || "Shop not found"))))
+      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error(r.status === 404 ? "notfound" : "error"))))
       .then(setData)
       .catch((e) => setError(e.message));
   }, [shopId]);
 
-  const items = useMemo(() => data?.items || [], [data]);
+  // Item names and categories in the customer's language (display only; orders keep the shop's names).
+  const items = useMemo(() => (data?.items || []).map((i) => ({ ...i, en: i.name, name: tr(i.name), category: tr(i.category) })), [data, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data?.shop?.name) document.title = `${data.shop.name} · Order & pay`; }, [data]);
+  useEffect(() => { setCat("All"); }, [lang]); // category names change with the language
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
   // Resolve saved {itemId, notes, qty} entries against today's menu.
@@ -99,14 +101,14 @@ export default function CustomerMenu({ params }) {
     if (cashfree) {
       // Cashfree checkout opens in this tab; afterwards Cashfree returns the customer to the token page.
       const result = await openCashfreeCheckout(cashfree);
-      if (result?.error) throw new Error(result.error.message || "Payment was not completed");
+      if (result?.error) throw new Error(t.err.payIncomplete);
       return;
     }
     if (redirect) window.location.href = redirect; // PhonePe checkout, then back to the token page
     else router.push(`/s/${shopId}/o/${order.orderId}?c=${order.code}`);
   };
 
-  if (error) return <main className="wrap" style={{ padding: 40 }}><p className="err">{error}</p></main>;
+  if (error) return <main className="wrap" style={{ padding: 40 }}><p className="err">{error === "notfound" ? t.shopNotFound : t.err.failed}</p></main>;
   if (!data) return <main className="wrap" style={{ padding: 40 }}><p className="muted">{t.loading}</p></main>;
   const { shop, popular = [], suggest, hours } = data;
   const suggested = (suggest?.ids || []).map((id) => byId.get(id)).filter(Boolean);
@@ -132,7 +134,7 @@ export default function CustomerMenu({ params }) {
             <p style={{ margin: "4px 0 0", opacity: 0.85 }}>{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
           </div>
           <div style={{ display: "grid", gap: 8, justifyItems: "end" }}>
-            <LangToggle lang={lang} setLang={setLang} />
+            <LangToggle lang={lang} setLang={setLang} label={t.language} />
             <a href={shareUrl} target="_blank" rel="noreferrer" className="btn" style={{ minHeight: 36, fontSize: 14, background: "#25d366", color: "#08321a" }}>
               {t.share}
             </a>
@@ -145,7 +147,7 @@ export default function CustomerMenu({ params }) {
           <div className="card closed-card" role="status">
             <div style={{ fontSize: 40 }} aria-hidden="true">🌙</div>
             <h2 style={{ fontSize: 24 }}>{t.closed}</h2>
-            {hours.opensNext && <p style={{ fontSize: 18, margin: "6px 0 0" }}>{t.opensAt(hours.opensNext)}</p>}
+            {hours.next && <p style={{ fontSize: 18, margin: "6px 0 0" }}>{t.opensAt(t.when(hours.next, t.days))}</p>}
             <p className="muted" style={{ margin: "10px 0 0", fontSize: 14 }}>{t.hours}: {hours.text}</p>
           </div>
         ) : !shop.accepting_orders ? (
@@ -158,7 +160,7 @@ export default function CustomerMenu({ params }) {
             <div className="search-box">
               <span aria-hidden="true">🔍</span>
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label={t.search} enterKeyHint="search" />
-              {query && <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label="Clear search">×</button>}
+              {query && <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label={t.clearSearch}>×</button>}
             </div>
             {!query && suggested.length > 0 && (
               <div className="suggest">

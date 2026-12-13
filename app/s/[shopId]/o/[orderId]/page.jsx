@@ -25,7 +25,7 @@ function announceReady() {
 
 function TokenView({ orderId }) {
   const code = useSearchParams().get("c");
-  const { lang, setLang, t, noteLabel } = useLang();
+  const { lang, setLang, t, noteLabel, tr } = useLang();
   const [o, setO] = useState(null);
   const [error, setError] = useState(false);
   const wasReady = useRef(null);
@@ -75,21 +75,21 @@ function TokenView({ orderId }) {
     <div className="card" style={{ textAlign: "center", padding: 22 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <span className="muted">{o.shopName}</span>
-        <div style={{ background: "var(--red)", borderRadius: 999, padding: 3 }}><LangToggle lang={lang} setLang={setLang} /></div>
+        <div><LangToggle lang={lang} setLang={setLang} label={t.language} /></div>
       </div>
       {o.token ? (
         <>
           <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>{t.yourToken}</p>
           <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>
           <p style={{ margin: "6px 0 0" }}>{t.showToken}</p>
-          {o.status === "paid" && <LiveClock label={t.live} />}
+          {o.status === "paid" && <LiveClock label={t.live} locale={t.locale} ariaLabel={t.liveTime} />}
         </>
       ) : (
         <p style={{ fontSize: 20, fontWeight: 800 }}>{t.noToken}</p>
       )}
 
       {step > 0 && (
-        <div className="steps" aria-label="Order progress">
+        <div className="steps" aria-label={t.progress}>
           {steps.map((label, i) => <div key={label} className={i < step ? "on" : ""}>{label}</div>)}
         </div>
       )}
@@ -115,7 +115,7 @@ function TokenView({ orderId }) {
         {o.items.map((i, idx) => (
           <li key={idx} className="row" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "1px dashed var(--line)", flexWrap: "nowrap" }}>
             <span>
-              {i.qty} × {i.name}
+              {i.qty} × {tr(i.name)}
               {i.notes?.length > 0 && <span className="notes" style={{ display: "block" }}>{i.notes.map(noteLabel).join(" · ")}</span>}
             </span>
             <span>{rupees(i.qty * i.price)}</span>
@@ -125,7 +125,7 @@ function TokenView({ orderId }) {
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 18 }}>
         <span>{o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
-      {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>Ref {o.paymentRef}</p>}
+      {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>{t.ref} {o.paymentRef}</p>}
       {o.status === "handed_over" && o.canRate && <Feedback orderId={orderId} code={code} reviewUrl={o.reviewUrl} t={t} />}
       <Link href={`/s/${o.shopId}`} className="btn btn-soft" style={{ marginTop: 16, width: "100%" }}>{t.orderMore}</Link>
     </div>

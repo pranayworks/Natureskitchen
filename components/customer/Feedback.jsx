@@ -25,8 +25,8 @@ export default function Feedback({ orderId, code, reviewUrl, t }) {
         <>
           <p style={{ margin: "0 0 10px", fontWeight: 700 }}>{t.rateQ}</p>
           <div className="row" style={{ justifyContent: "center" }}>
-            <button style={big} onClick={() => send("up")} disabled={busy} aria-label="Good">👍</button>
-            <button style={big} onClick={() => setStep("down")} disabled={busy} aria-label="Not good">👎</button>
+            <button style={big} onClick={() => send("up")} disabled={busy} aria-label={t.good}>👍</button>
+            <button style={big} onClick={() => setStep("down")} disabled={busy} aria-label={t.notGood}>👎</button>
           </div>
         </>
       )}

@@ -27,9 +27,9 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus }) {
         <span className="btn-soft" style={{ padding: "8px 12px", borderRadius: 10, fontWeight: 600, fontSize: 14, textAlign: "center" }}>{t.counter}</span>
       ) : qty ? (
         <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
-          <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={onMinus} aria-label={`One less ${item.name}`}>−</button>
+          <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={onMinus} aria-label={t.oneLess(item.name)}>−</button>
           <span key={qty} className="bump" style={{ minWidth: 22, textAlign: "center", fontWeight: 800, fontSize: 18 }}>{qty}</span>
-          <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={onAdd} aria-label={`One more ${item.name}`}>+</button>
+          <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={onAdd} aria-label={t.oneMore(item.name)}>+</button>
         </div>
       ) : (
         <button className="btn-red" style={{ padding: "0 18px", flex: "none" }} onClick={onAdd}>{t.add}</button>

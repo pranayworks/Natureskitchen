@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Sheet from "@/components/customer/Sheet";
 import { rupees } from "@/lib/format";
 import Upsell from "@/components/customer/Upsell";
+import { errorText } from "@/lib/i18n";
 
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
@@ -35,8 +36,10 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
       });
       const order = await res.json();
       if (!res.ok) {
-        if (Array.isArray(order.soldOut) && onSoldOut) onSoldOut(order.soldOut);
-        throw new Error(order.error || "Could not place the order");
+        const gone = Array.isArray(order.soldOut) ? order.soldOut : [];
+        if (gone.length && onSoldOut) onSoldOut(gone);
+        const names = lines.filter((l) => gone.includes(l.item.id)).map((l) => l.item.name).filter((n, i, a) => a.indexOf(n) === i).join(", ");
+        throw new Error(errorText(t, order, names));
       }
       if (order.mode === "phonepe") return await onPaid(order, { redirect: order.redirectUrl });
       if (order.mode === "cashfree") return await onPaid(order, { cashfree: { paymentSessionId: order.paymentSessionId, env: order.cashfreeEnv } });
@@ -45,7 +48,7 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: order.code }),
       });
-      if (!r.ok) throw new Error((await r.json()).error || "Payment failed");
+      if (!r.ok) throw new Error(t.err.payFailed);
       await onPaid(order, {});
     } catch (e) {
       setError(e.message);
@@ -54,7 +57,7 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
   };
 
   return (
-    <Sheet title={t.yourCart} onClose={onClose} busy={busy}>
+    <Sheet title={t.yourCart} onClose={onClose} busy={busy} closeLabel={t.close}>
       {lines.length === 0 ? (
         <p className="muted">{t.empty}</p>
       ) : (
@@ -68,12 +71,12 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
               </div>
               <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                 <button className="btn-soft" style={{ width: 40, minHeight: 40, padding: 0, fontSize: 20 }} disabled={busy}
-                  onClick={() => onChange(l.key, -1)} aria-label={l.qty === 1 ? `${t.remove} ${l.item.name}` : `One less ${l.item.name}`}>
+                  onClick={() => onChange(l.key, -1)} aria-label={l.qty === 1 ? `${t.remove} ${l.item.name}` : t.oneLess(l.item.name)}>
                   {l.qty === 1 ? "🗑" : "−"}
                 </button>
                 <span style={{ minWidth: 20, textAlign: "center", fontWeight: 800 }}>{l.qty}</span>
                 <button className="btn-soft" style={{ width: 40, minHeight: 40, padding: 0, fontSize: 20 }} disabled={busy}
-                  onClick={() => onChange(l.key, 1)} aria-label={`One more ${l.item.name}`}>+</button>
+                  onClick={() => onChange(l.key, 1)} aria-label={t.oneMore(l.item.name)}>+</button>
               </div>
             </li>
           ))}

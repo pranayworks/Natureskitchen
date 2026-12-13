@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 
 // Bottom sheet used for the cart preview and drink customisation.
-export default function Sheet({ title, onClose, busy = false, children }) {
+export default function Sheet({ title, onClose, busy = false, closeLabel = "Close", children }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current?.focus();
@@ -18,7 +18,7 @@ export default function Sheet({ title, onClose, busy = false, children }) {
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
           <h2 style={{ fontSize: 22 }}>{title}</h2>
-          <button className="btn-soft" onClick={onClose} disabled={busy} aria-label="Close" style={{ width: 44, padding: 0, fontSize: 20 }}>×</button>
+          <button className="btn-soft" onClick={onClose} disabled={busy} aria-label={closeLabel} style={{ width: 44, padding: 0, fontSize: 20 }}>×</button>
         </div>
         {children}
       </div>
