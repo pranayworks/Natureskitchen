@@ -2,7 +2,7 @@
 // It mirrors the real database rules that matter here (defaults, token counter, PIN).
 import { randomUUID, randomBytes } from "node:crypto";
 
-export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [] };
+export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [] };
 export const fakeUsers = {}; // token -> user
 export const resetDb = () => { for (const k of Object.keys(db)) db[k].length = 0; };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -12,6 +12,8 @@ class Query {
   select(cols = "*", opts = {}) { if (this.op === "select") { this.cols = cols; this.opts = opts; } this.wantRows = true; return this; }
   insert(row) { this.op = "insert"; this.row = row; this.wantRows = false; return this; }
   update(patch) { this.op = "update"; this.patch = patch; this.wantRows = false; return this; }
+  delete() { this.op = "delete"; this.wantRows = false; return this; }
+  neq(k, v) { this.filters.push((r) => r[k] !== v); return this; }
   eq(k, v) { this.filters.push((r) => r[k] === v); return this; }
   is(k, v) { this.filters.push((r) => (r[k] ?? null) === v); return this; }
   gte(k, v) { this.filters.push((r) => r[k] >= v); return this; }
@@ -45,6 +47,11 @@ class Query {
       if (this.table === "orders" && !(row.amount > 0)) return { data: null, error: { message: "amount check" } };
       db[this.table].push(row);
       return { data: this.single1 ? this.shape(row) : [this.shape(row)], error: null };
+    }
+    if (this.op === "delete") {
+      const hit = this.rows();
+      db[this.table] = db[this.table].filter((r) => !hit.includes(r));
+      return { data: null, error: null };
     }
     if (this.op === "update") {
       const hit = this.rows();

@@ -11,6 +11,7 @@ const fakes = {
 export async function resolve(specifier, context, next) {
   if (fakes[specifier]) return { url: fakes[specifier], shortCircuit: true };
   if (specifier === "next/server") return { url: pathToFileURL(path.join(root, "tests/api/nextServerShim.mjs")).href, shortCircuit: true };
+  if (specifier === "next/cache") return { url: "data:text/javascript,export const revalidatePath = () => {};", shortCircuit: true };
   if (specifier === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   if (specifier.startsWith("@/")) {
     let p = path.join(root, specifier.slice(2));

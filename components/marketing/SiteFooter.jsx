@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { COMPANY, whatsappSalesLink } from "@/lib/site";
+
+// Full website footer: contact, links, legal pages.
+export default function SiteFooter() {
+  const wa = whatsappSalesLink("Hi Paytoken! I have a question.");
+  return (
+    <footer className="mk-foot">
+      <div className="wrap mk-foot-grid">
+        <div>
+          <div className="mk-logo" style={{ color: "#fff" }}>Pay<span>token</span></div>
+          <p style={{ margin: "10px 0 0", opacity: 0.85 }}>Pay first. Collect with a token. No more khata.</p>
+          <p style={{ margin: "10px 0 0", opacity: 0.85 }}>📍 {COMPANY.address ? `${COMPANY.address}, ` : ""}{COMPANY.city}</p>
+        </div>
+        <nav aria-label="Product">
+          <strong>Product</strong>
+          <Link href="/#how">How it works</Link>
+          <Link href="/#features">Features</Link>
+          <Link href="/#live-demo">Live demo</Link>
+          <Link href="/#calculator">Khata calculator</Link>
+          <Link href="/#pricing">Pricing</Link>
+        </nav>
+        <nav aria-label="Company">
+          <strong>Company</strong>
+          <Link href="/contact">Contact us</Link>
+          <Link href="/#refer">Refer a shop</Link>
+          <Link href="/#demo">Book a free demo</Link>
+          <Link href="/dashboard">Shop login</Link>
+        </nav>
+        <nav aria-label="Contact">
+          <strong>Talk to us</strong>
+          {COMPANY.phone && <a href={`tel:${COMPANY.phone}`}>📞 {COMPANY.phone}</a>}
+          {COMPANY.email && <a href={`mailto:${COMPANY.email}`}>✉️ {COMPANY.email}</a>}
+          {wa && <a href={wa} target="_blank" rel="noreferrer">💬 WhatsApp</a>}
+          {COMPANY.instagram && <a href={COMPANY.instagram} target="_blank" rel="noreferrer">Instagram</a>}
+          {COMPANY.youtube && <a href={COMPANY.youtube} target="_blank" rel="noreferrer">YouTube</a>}
+        </nav>
+      </div>
+      <div className="wrap mk-foot-legal">
+        <span>© {new Date().getFullYear()} {COMPANY.name}</span>
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
+        <Link href="/refund-policy">Cancellation &amp; refunds</Link>
+        <Link href="/contact">Contact</Link>
+      </div>
+    </footer>
+  );
+}

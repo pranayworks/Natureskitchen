@@ -34,6 +34,11 @@ export default function GrowthSettings({ shop, items, onChange }) {
           <button className="btn-red">Save</button>
         </div>
       </form>
+      <label className="row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
+        <input type="checkbox" checked={!!shop.show_on_website} style={{ minHeight: 24, width: 24, flex: "none" }}
+          onChange={(e) => save({ show_on_website: e.target.checked }, e.target.checked ? "Your shop name will show on the Paytoken website. Settings saved." : "Hidden from the Paytoken website. Settings saved.")} />
+        <span><strong>Show my shop on the Paytoken website</strong><br /><span className="muted" style={{ fontSize: 14 }}>Only your shop name appears, in the &quot;Shops collecting with Paytoken&quot; list. Turn off anytime.</span></span>
+      </label>
       {msg && <p role="status" className={msg.endsWith("saved.") ? "okmsg" : "err"} style={{ margin: 0 }}>{msg}</p>}
     </div>
   );

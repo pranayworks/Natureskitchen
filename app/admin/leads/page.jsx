@@ -45,7 +45,7 @@ export default function LeadsPage() {
       <OwnerHeader email={user.email} />
       <main className="wrap" style={{ padding: "24px 16px 60px", display: "grid", gap: 16 }}>
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h1 style={{ fontSize: 30 }}>Demo requests</h1>
+          <div className="row"><h1 style={{ fontSize: 30 }}>Demo requests</h1><a href="/admin/testimonials" className="btn btn-soft">Testimonials →</a></div>
           <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status">
             <option value="all">All ({leads?.length || 0})</option>
             {STATUSES.map(([v, l]) => <option key={v} value={v}>{l} ({(leads || []).filter((x) => x.status === v).length})</option>)}
@@ -63,6 +63,7 @@ export default function LeadsPage() {
                 <span className="muted" style={{ fontSize: 13 }}>{when(l.created_at)}</span>
               </div>
               <div>{l.name} · {l.shop_type}{l.area ? ` · ${l.area}` : ""}</div>
+              {l.source === "referral" && <div style={{ fontSize: 14 }}>🤝 Referred by <strong>{l.referrer_name}</strong> (<a href={`tel:+91${l.referrer_phone}`}>{l.referrer_phone}</a>)</div>}
               {l.preferred_at && <div style={{ fontSize: 14 }}>📅 Wants a demo on <strong>{when(l.preferred_at)}</strong></div>}
               {l.message && <div className="muted" style={{ fontSize: 14 }}>“{l.message}”</div>}
               <div className="row">

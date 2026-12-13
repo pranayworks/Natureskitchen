@@ -33,8 +33,19 @@ export async function POST(req) {
     area: cleanText(body.area, 100),
     message: cleanText(body.message, 500),
     preferred_at: preferredTime(body.preferredAt),
+    source: body.source === "referral" ? "referral" : "demo",
+    referrer_name: "",
+    referrer_phone: "",
   };
-  if (lead.name.length < 2) return fail("Please enter your name.");
+  if (lead.source === "referral") {
+    lead.preferred_at = null;
+    lead.referrer_name = cleanText(body.referrerName, 80);
+    lead.referrer_phone = typeof body.referrerPhone === "string" ? body.referrerPhone.replace(/\D/g, "").slice(-10) : "";
+    if (lead.referrer_name.length < 2) return fail("Please enter your name.");
+    if (!/^[6-9]\d{9}$/.test(lead.referrer_phone)) return fail("Please enter your valid 10-digit mobile number.");
+    if (lead.referrer_phone === lead.phone) return fail("Please enter the shop owner's number, not yours.");
+  }
+  if (lead.name.length < 2) return fail(lead.source === "referral" ? "Please enter the owner's name." : "Please enter your name.");
   if (!/^[6-9]\d{9}$/.test(lead.phone)) return fail("Please enter a valid 10-digit mobile number.");
   if (lead.shop_name.length < 2) return fail("Please enter your shop name.");
 
@@ -55,7 +66,7 @@ export async function GET(req) {
   if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
   const { data, error } = await supabaseAdmin()
     .from("leads")
-    .select("id, name, phone, shop_name, shop_type, area, message, status, created_at, preferred_at")
+    .select("id, name, phone, shop_name, shop_type, area, message, status, created_at, preferred_at, source, referrer_name, referrer_phone")
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) return fail("Could not load leads", 500);
