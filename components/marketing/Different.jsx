@@ -6,11 +6,11 @@ const rows = [
   ["Payment confirmed by the system, not by a screenshot", "yes", "no", "some"],
   ["Token number matched to each paid order", "yes", "no", "some"],
   ["Customers order themselves (no one needed to take orders)", "yes", "no", "some"],
-  ["Live wait time on the customer's phone", "yes", "no", "no"],
+  ["Live wait time on the customer's phone", "yes", "no", "some"],
   ["Menu in Telugu", "yes", "no", "some"],
   ["Daily sales summary on WhatsApp", "yes", "no", "some"],
   ["Works on the phone you already have", "yes", "yes", "some"],
-  ["Made for ₹10–₹50 orders and the 5 pm rush", "yes", "yes", "no"],
+  ["Made for ₹10–₹50 orders and the 5 pm rush", "yes", "yes", "some"],
 ];
 const mark = { yes: ["✅", "Yes"], no: ["✖️", "No"], some: ["➖", "Sometimes, or as a paid add-on"] };
 
