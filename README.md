@@ -83,6 +83,33 @@ PhonePe Payment Gateway is also supported (`payment_mode = phonepe`, with the `P
 
 ---
 
+---
+
+## Scam protection
+
+These checks are built in and covered by automatic tests (`npm test`, plus `tests/run-db-tests.sh` for the database).
+
+| Scam | What stops it |
+| --- | --- |
+| Showing someone else's token, or a screenshot | Each paid order gets a secret **4-digit pickup PIN**, shown only on that customer's phone (never on the KOT screen). Staff type token + PIN; a wrong PIN is refused. The token screen also shows a **live ticking clock**, so a frozen screenshot is easy to spot. |
+| Re-using an old token (yesterday's, or one already collected) | Tokens only match today's orders, and each can be handed over once. The KOT says when it was already handed over. |
+| Making up a token number | Only paid orders have tokens; unknown numbers are refused. |
+| Changing the price in the browser | Prices and totals are always taken from the database; anything the phone sends is ignored. Quantities are limited to 1–20, and ₹0 / counter-only / out-of-stock / other shops' items are refused. |
+| Getting a token without paying | Test payments are refused once a shop is on live payments. Live tokens are only issued after the server asks Cashfree directly and gets PAID for the **exact** amount. Coming back from the payment page or a fake "success" screen does nothing. |
+| Fake payment notification | Cashfree webhooks must carry a valid signature, and the server still re-checks with Cashfree. Replays don't create extra tokens. |
+| Two payments at the same moment | The database hands out tokens one at a time (tested with 30 simultaneous payments: tokens 1–30, no duplicates). |
+| Guessing other people's orders | Every order link carries a long random secret; without it the order can't be seen, paid or rated. |
+| Flooding the shop with orders | One phone can have at most 8 unpaid orders in 10 minutes. Unpaid orders never appear on the KOT. |
+| Spam feedback | Only paid orders can be rated, once, with the order's secret; notes are cleaned and capped at 200 characters. |
+| Staff or other owners meddling | Shop owners can't mark orders paid, change amounts, or switch on live payments themselves; other shops' owners can't see your orders, menu or sales. |
+
+**Rules for counter staff**
+
+1. Hand over only when **token and PIN both match** on the KOT screen.
+2. Look at the customer's phone: the green **LIVE** clock must be ticking. A frozen screen is a screenshot.
+3. Never accept a UPI "payment successful" screenshot instead of a token. If someone says they paid but got no token, check the Cashfree dashboard before giving anything.
+4. Check the QR poster every morning: scammers sometimes paste their own QR sticker over a shop's QR. The menu page must show the shop's name.
+
 ## Project layout
 
 ```
