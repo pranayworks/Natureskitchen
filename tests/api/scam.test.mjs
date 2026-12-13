@@ -187,16 +187,13 @@ test("a correctly signed webhook still gives no token unless Cashfree says PAID"
 });
 
 // ---------- Leaks ----------
-test("order status never leaks the secret code or device hash, and hides the PIN once collected", async () => {
+test("order status never leaks the secret code or device hash", async () => {
   const o = (await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] })).json;
   await pay(o.orderId, o.code);
-  let r = (await getOrder(o.orderId, o.code)).json;
-  assert.match(r.pin, /^\d{4}$/);
+  const r = (await getOrder(o.orderId, o.code)).json;
+  assert.equal(r.token, 1);
   const text = JSON.stringify(r);
-  assert.ok(!text.includes(o.code) && !text.includes("client_hash") && !text.includes("access_code"));
-  db.orders[0].status = "handed_over";
-  r = (await getOrder(o.orderId, o.code)).json;
-  assert.equal(r.pin, "");
+  assert.ok(!text.includes(o.code) && !text.includes("client_hash") && !text.includes("access_code") && !text.includes("pickup_pin"));
 });
 
 test("public menu shows no secrets and no hidden items", async () => {

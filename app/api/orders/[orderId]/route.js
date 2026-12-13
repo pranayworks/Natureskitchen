@@ -7,7 +7,7 @@ import { safeEqual } from "@/lib/secure";
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, pickup_pin, feedback, shops(name, google_review_url)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, feedback, shops(name, google_review_url)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -50,7 +50,6 @@ export async function GET(req, { params }) {
     shopName: order.shops?.name || "",
     reviewUrl: order.shops?.google_review_url || "",
     token: order.token,
-    pin: order.status === "paid" ? order.pickup_pin || "" : "",
     status: order.status,
     items: order.items,
     amount: order.amount,

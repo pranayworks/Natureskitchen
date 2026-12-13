@@ -15,12 +15,12 @@ export default function KotBoard({ shop }) {
   const load = useCallback(async () => {
     const { data } = await supabaseBrowser()
       .from("orders")
-      .select("id, token, items, amount, status, paid_at, payment_ref, ready_at, has_pin:pickup_pin")
+      .select("id, token, items, amount, status, paid_at, payment_ref, ready_at")
       .eq("shop_id", shop.id)
       .eq("day", indiaToday())
       .in("status", ["paid", "handed_over"])
       .order("token");
-    const list = (data || []).map((o) => ({ ...o, has_pin: !!o.has_pin }));
+    const list = data || [];
     const fresh = seen.current ? list.filter((o) => o.status === "paid" && !seen.current.has(o.id)) : [];
     if (fresh.length) {
       setNotice(`New paid order: token ${fresh.map((o) => "#" + o.token).join(", ")}`);

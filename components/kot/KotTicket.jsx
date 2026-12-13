@@ -4,24 +4,19 @@ import { indiaTime, rupees } from "@/lib/format";
 import { handOver } from "@/components/kot/TokenMatch";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
-// One paid order on the KOT screen. The pickup PIN is never shown here (customers
-// can see this screen); staff type the PIN the customer tells them.
+// One paid order on the KOT screen.
 export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const [msg, setMsg] = useState("");
-  const [pin, setPin] = useState("");
   const ready = !!order.ready_at;
-  const needsPin = !!order.has_pin;
 
   const markReady = async () => {
     const { data, error } = await supabaseBrowser().rpc("mark_ready", { p_shop_id: shopId, p_token: order.token });
     if (error || !data?.ok) setMsg(error?.message || data?.message);
     onDone();
   };
-  const done = async (e) => {
-    e.preventDefault();
-    const r = await handOver(shopId, order.token, needsPin ? pin : null);
+  const done = async () => {
+    const r = await handOver(shopId, order.token);
     setMsg(r.ok ? "" : r.message);
-    setPin("");
     onDone();
   };
 
@@ -44,14 +39,8 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       <div className="row" style={{ marginTop: "auto" }}>
         <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>Print</button>
         {!ready && <button className="btn-tur" onClick={markReady}>Ready</button>}
+        <button className="btn-ok" style={{ flex: 1 }} onClick={done}>Hand over #{order.token}</button>
       </div>
-      <form onSubmit={done} className="row" style={{ flexWrap: "nowrap" }}>
-        {needsPin && (
-          <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric"
-            placeholder="PIN" aria-label={`PIN for token ${order.token}`} style={{ width: 90, fontWeight: 800, letterSpacing: 3 }} />
-        )}
-        <button className="btn-ok" style={{ flex: 1 }} disabled={needsPin && pin.length !== 4}>Hand over #{order.token}</button>
-      </form>
     </div>
   );
 }

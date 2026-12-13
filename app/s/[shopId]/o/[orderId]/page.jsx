@@ -72,12 +72,6 @@ function TokenView({ orderId }) {
           <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>{t.yourToken}</p>
           <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>
           <p style={{ margin: "6px 0 0" }}>{t.showToken}</p>
-          {o.pin && (
-            <div>
-              <div className="pin" aria-label={`${t.pin} ${o.pin.split("").join(" ")}`}>{o.pin}</div>
-              <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>{t.pin} · {t.pinHelp}</p>
-            </div>
-          )}
           {o.status === "paid" && <LiveClock label={t.live} />}
         </>
       ) : (

@@ -91,7 +91,7 @@ These checks are built in and covered by automatic tests (`npm test`, plus `test
 
 | Scam | What stops it |
 | --- | --- |
-| Showing someone else's token, or a screenshot | Each paid order gets a secret **4-digit pickup PIN**, shown only on that customer's phone (never on the KOT screen). Staff type token + PIN; a wrong PIN is refused. The token screen also shows a **live ticking clock**, so a frozen screenshot is easy to spot. |
+| Showing a screenshot of someone else's token | The token screen shows a **live ticking clock** with a pulsing green LIVE dot, so a frozen screenshot is easy to spot. Once a token is handed over it can't be used again. |
 | Re-using an old token (yesterday's, or one already collected) | Tokens only match today's orders, and each can be handed over once. The KOT says when it was already handed over. |
 | Making up a token number | Only paid orders have tokens; unknown numbers are refused. |
 | Changing the price in the browser | Prices and totals are always taken from the database; anything the phone sends is ignored. Quantities are limited to 1–20, and ₹0 / counter-only / out-of-stock / other shops' items are refused. |
@@ -105,8 +105,8 @@ These checks are built in and covered by automatic tests (`npm test`, plus `test
 
 **Rules for counter staff**
 
-1. Hand over only when **token and PIN both match** on the KOT screen.
-2. Look at the customer's phone: the green **LIVE** clock must be ticking. A frozen screen is a screenshot.
+1. Type the customer's token on the KOT screen and hand over only when it says **Matched**.
+2. Glance at the customer's phone: the green **LIVE** clock must be ticking. A frozen screen is a screenshot.
 3. Never accept a UPI "payment successful" screenshot instead of a token. If someone says they paid but got no token, check the Cashfree dashboard before giving anything.
 4. Check the QR poster every morning: scammers sometimes paste their own QR sticker over a shop's QR. The menu page must show the shop's name.
 
