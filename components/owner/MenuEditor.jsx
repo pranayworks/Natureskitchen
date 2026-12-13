@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { starterMenu } from "@/lib/starterMenu";
 import MenuRow from "@/components/owner/MenuRow";
+import GrowthSettings from "@/components/owner/GrowthSettings";
 
 export default function MenuEditor({ shop, onShopChange }) {
   const [items, setItems] = useState(null);
@@ -52,6 +53,7 @@ export default function MenuEditor({ shop, onShopChange }) {
           Payments: {shop.payment_mode === "test" ? "test mode (no real money)" : shop.payment_mode === "cashfree" ? "live Cashfree" : "live PhonePe"}
         </span>
       </div>
+      {items && <GrowthSettings shop={shop} items={items} onChange={onShopChange} />}
       <div>
         <h2 style={{ fontSize: 24 }}>Menu</h2>
         <p className="muted">Changes show on the customer menu at once. Mark items like cigarettes &quot;Counter only&quot;: customers see them but pay at the counter.</p>

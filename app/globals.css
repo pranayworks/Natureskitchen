@@ -59,6 +59,14 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .steps div.on { color: var(--ink); }
 .steps div.on::before { background: var(--ok); }
 .ready-box { background: var(--ok); color: #fff; border-radius: 16px; padding: 14px; font-weight: 800; font-size: 18px; animation: pop .6s ease-out 2; }
+.live { display: inline-flex; align-items: center; gap: 8px; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; margin-top: 8px; }
+.live strong { color: var(--ok); letter-spacing: .5px; }
+.live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .2; transform: scale(.6); } }
+.pin { display: inline-block; margin-top: 8px; padding: 6px 16px; border-radius: 12px; border: 2px dashed var(--red); font-size: 30px; font-weight: 800; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
+.bars { display: grid; gap: 6px; }
+.bars .bar { display: grid; grid-template-columns: minmax(70px, 30%) 1fr auto; gap: 8px; align-items: center; font-size: 14px; }
+.bars .fill { height: 14px; border-radius: 7px; background: var(--red); min-width: 2px; }
 .slip { display: none; }
 @media print {
   body { background: #fff; color: #000; }

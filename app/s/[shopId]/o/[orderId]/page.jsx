@@ -5,6 +5,8 @@ import Link from "next/link";
 import { rupees } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
 import LangToggle from "@/components/customer/LangToggle";
+import LiveClock from "@/components/customer/LiveClock";
+import Feedback from "@/components/customer/Feedback";
 
 // Buzz and chime once when the order becomes ready.
 function announceReady() {
@@ -70,6 +72,13 @@ function TokenView({ orderId }) {
           <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>{t.yourToken}</p>
           <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>
           <p style={{ margin: "6px 0 0" }}>{t.showToken}</p>
+          {o.pin && (
+            <div>
+              <div className="pin" aria-label={`${t.pin} ${o.pin.split("").join(" ")}`}>{o.pin}</div>
+              <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>{t.pin} · {t.pinHelp}</p>
+            </div>
+          )}
+          {o.status === "paid" && <LiveClock label={t.live} />}
         </>
       ) : (
         <p style={{ fontSize: 20, fontWeight: 800 }}>{t.noToken}</p>
@@ -102,6 +111,7 @@ function TokenView({ orderId }) {
         <span>{o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>Ref {o.paymentRef}</p>}
+      {o.status === "handed_over" && o.canRate && <Feedback orderId={orderId} code={code} reviewUrl={o.reviewUrl} t={t} />}
       <Link href={`/s/${o.shopId}`} className="btn btn-soft" style={{ marginTop: 16, width: "100%" }}>{t.orderMore}</Link>
     </div>
   );

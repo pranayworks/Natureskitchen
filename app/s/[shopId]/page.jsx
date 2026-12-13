@@ -10,6 +10,7 @@ import CartSheet from "@/components/customer/CartSheet";
 import CustomizeSheet from "@/components/customer/CustomizeSheet";
 import UsualBanner from "@/components/customer/UsualBanner";
 import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
+import { whatsappMenuLink } from "@/lib/share";
 
 const usualKey = (shopId) => `nk_usual_${shopId}`;
 
@@ -103,6 +104,15 @@ export default function CustomerMenu({ params }) {
   const { shop, popular = [] } = data;
   const cats = ["All", ...new Set(items.map((i) => i.category))];
 
+  // Cart suggestion: the owner's chosen item, or else the cheapest snack not already in the cart.
+  const inCart = new Set(lines.map((l) => l.item.id));
+  const orderable = (i) => i && !i.counter_only && i.price > 0 && !inCart.has(i.id);
+  const chosen = byId.get(shop.upsell_item_id);
+  const upsellItem = orderable(chosen)
+    ? chosen
+    : items.filter((i) => orderable(i) && !hasOptions(i.category, i.name)).sort((a, b) => a.price - b.price)[0] || null;
+  const shareUrl = whatsappMenuLink(shop, items, `${process.env.NEXT_PUBLIC_SITE_URL || window.location.origin}/s/${shopId}`);
+
   return (
     <main style={{ paddingBottom: 110 }}>
       <header className="band">
@@ -111,7 +121,12 @@ export default function CustomerMenu({ params }) {
             <h1 style={{ fontSize: 30 }}>{shop.name}</h1>
             <p style={{ margin: "4px 0 0", opacity: 0.85 }}>{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
           </div>
-          <LangToggle lang={lang} setLang={setLang} />
+          <div style={{ display: "grid", gap: 8, justifyItems: "end" }}>
+            <LangToggle lang={lang} setLang={setLang} />
+            <a href={shareUrl} target="_blank" rel="noreferrer" className="btn" style={{ minHeight: 36, fontSize: 14, background: "#25d366", color: "#08321a" }}>
+              {t.share}
+            </a>
+          </div>
         </div>
       </header>
       {shop.payment_mode === "test" && <div className="banner">{t.testMode}</div>}
@@ -142,7 +157,8 @@ export default function CustomerMenu({ params }) {
       )}
       {cartOpen && (
         <CartSheet shop={shop} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
-          onClose={() => setCartOpen(false)} onPaid={onPaid} />
+          onClose={() => setCartOpen(false)} onPaid={onPaid}
+          upsellItem={upsellItem} onAddUpsell={() => upsellItem && addLine(upsellItem.id, [], 1)} />
       )}
     </main>
   );

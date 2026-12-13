@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { markPaid } from "@/lib/payments";
+import { safeEqual } from "@/lib/secure";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export async function POST(req, { params }) {
     .select("id, access_code, payment_mode, status, token, shops(payment_mode)")
     .eq("id", orderId)
     .maybeSingle();
-  if (!order || order.access_code !== code) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!order || !safeEqual(order.access_code, code)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (order.payment_mode !== "test" || order.shops?.payment_mode !== "test") {
     return NextResponse.json({ error: "Test payments are switched off for this shop" }, { status: 403 });
   }

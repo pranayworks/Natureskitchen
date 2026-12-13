@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { confirmPayment } from "@/lib/payments";
+import { safeEqual } from "@/lib/secure";
 
 export const dynamic = "force-dynamic";
+
+const COLUMNS =
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, pickup_pin, feedback, shops(name, google_review_url)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -12,21 +16,13 @@ export async function GET(req, { params }) {
   if (!isUuid(orderId) || !code || code.length > 64) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const db = supabaseAdmin();
-  const { data: order } = await db
-    .from("orders")
-    .select("id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, shops(name)")
-    .eq("id", orderId)
-    .maybeSingle();
-  if (!order || order.access_code !== code) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const load = () => db.from("orders").select(COLUMNS).eq("id", orderId).maybeSingle();
+  let { data: order } = await load();
+  if (!order || !safeEqual(order.access_code, code)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  let { token, status } = order;
-  if (status === "awaiting_payment" && (order.payment_mode === "phonepe" || order.payment_mode === "cashfree")) {
+  if (order.status === "awaiting_payment" && (order.payment_mode === "phonepe" || order.payment_mode === "cashfree")) {
     try {
-      const t = await confirmPayment(order);
-      if (t) {
-        token = t;
-        status = "paid";
-      }
+      if (await confirmPayment(order)) order = (await load()).data; // now paid: re-read token and PIN
     } catch {
       // Gateway unreachable or amount mismatch: keep waiting; the webhook may still confirm it.
     }
@@ -34,7 +30,7 @@ export async function GET(req, { params }) {
 
   // How many paid orders before this one are still being prepared.
   let ahead = 0;
-  if (status === "paid" && token && !order.ready_at) {
+  if (order.status === "paid" && order.token && !order.ready_at) {
     const { count } = await db
       .from("orders")
       .select("id", { count: "exact", head: true })
@@ -42,19 +38,24 @@ export async function GET(req, { params }) {
       .eq("day", order.day)
       .eq("status", "paid")
       .is("ready_at", null)
-      .lt("token", token);
+      .lt("token", order.token);
     ahead = count || 0;
   }
 
+  const paid = order.status === "paid" || order.status === "handed_over";
   return NextResponse.json({
     ready: !!order.ready_at,
     ahead,
     shopId: order.shop_id,
     shopName: order.shops?.name || "",
-    token,
-    status,
+    reviewUrl: order.shops?.google_review_url || "",
+    token: order.token,
+    pin: order.status === "paid" ? order.pickup_pin || "" : "",
+    status: order.status,
     items: order.items,
     amount: order.amount,
     paymentRef: order.payment_ref || "",
+    canRate: paid && !order.feedback,
+    feedback: order.feedback || "",
   });
 }

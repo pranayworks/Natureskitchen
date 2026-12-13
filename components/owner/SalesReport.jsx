@@ -1,0 +1,95 @@
+"use client";
+import { useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { indiaToday, rupees } from "@/lib/format";
+
+const change = (now, before) => {
+  if (!before) return now ? "new" : "–";
+  const pct = Math.round(((now - before) / before) * 100);
+  return `${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%`;
+};
+const hourLabel = (h) => `${((h + 11) % 12) + 1} ${h < 12 ? "am" : "pm"}`;
+
+function Bars({ rows, value, label, extra }) {
+  const max = Math.max(1, ...rows.map(value));
+  return (
+    <div className="bars">
+      {rows.map((r, i) => (
+        <div className="bar" key={i}>
+          <span>{label(r)}</span>
+          <div className="fill" style={{ width: `${(value(r) / max) * 100}%` }} />
+          <span style={{ fontVariantNumeric: "tabular-nums" }}>{extra(r)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function SalesReport({ shop }) {
+  const [day, setDay] = useState("");
+  const [r, setR] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => setDay(indiaToday()), []);
+  useEffect(() => {
+    if (!day) return;
+    setR(null);
+    supabaseBrowser().rpc("sales_report", { p_shop_id: shop.id, p_day: day }).then(({ data, error: err }) => {
+      if (err) setError(err.message);
+      else { setError(""); setR(data); }
+    });
+  }, [shop.id, day]);
+
+  const t = r?.today || { orders: 0, revenue: 0 };
+  const cards = r && [
+    ["Money received", rupees(t.revenue), `${change(t.revenue, r.yesterday.revenue)} vs yesterday · ${change(t.revenue, r.last_week.revenue)} vs last week`],
+    ["Orders", t.orders, `Yesterday ${r.yesterday.orders} · Last week ${r.last_week.orders}`],
+    ["Average bill", rupees(t.orders ? Math.round(t.revenue / t.orders) : 0), "Per paid order"],
+    ["Feedback", `👍 ${r.feedback?.up || 0}  👎 ${r.feedback?.down || 0}`, "From customers today"],
+  ];
+
+  return (
+    <div style={{ display: "grid", gap: 18 }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h2 style={{ fontSize: 24 }}>Sales report</h2>
+        <label className="row" style={{ gap: 6 }}>Day
+          <input type="date" value={day} max={indiaToday()} onChange={(e) => e.target.value && setDay(e.target.value)} />
+        </label>
+      </div>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>Only paid QR orders are counted. Cash sold at the counter is not included.</p>
+      {error && <p className="err">{error}</p>}
+      {!r && !error && <p className="muted">Loading…</p>}
+      {r && (
+        <>
+          <div className="grid">
+            {cards.map(([label, value, sub]) => (
+              <div key={label} className="card">
+                <div className="muted" style={{ fontSize: 14 }}>{label}</div>
+                <div style={{ fontSize: 30, fontWeight: 800 }}>{value}</div>
+                <div className="muted" style={{ fontSize: 13 }}>{sub}</div>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <h3 style={{ marginBottom: 12 }}>What sold</h3>
+            {r.items.length ? <Bars rows={r.items} value={(i) => i.qty} label={(i) => i.name} extra={(i) => `${i.qty} · ${rupees(i.revenue)}`} />
+              : <p className="muted" style={{ margin: 0 }}>No sales on this day.</p>}
+          </div>
+          <div className="card">
+            <h3 style={{ marginBottom: 12 }}>Busiest hours</h3>
+            {r.hours.length ? <Bars rows={r.hours} value={(h) => h.orders} label={(h) => hourLabel(h.hour)} extra={(h) => `${h.orders} orders · ${rupees(h.revenue)}`} />
+              : <p className="muted" style={{ margin: 0 }}>No orders on this day.</p>}
+          </div>
+          {r.complaints.length > 0 && (
+            <div className="card">
+              <h3 style={{ marginBottom: 8 }}>What customers didn&apos;t like</h3>
+              <ul style={{ margin: 0, paddingLeft: 20 }}>
+                {r.complaints.map((c, i) => <li key={i}>Token #{c.token}: {c.note}</li>)}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import { isUuid } from "@/lib/format";
 import { validateLines, priceOrder } from "@/lib/order";
 import { createPayment, phonepeConfigured } from "@/lib/phonepe";
 import { createCashfreeOrder, cashfreeConfigured } from "@/lib/cashfree";
+import { clientHash } from "@/lib/secure";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +33,20 @@ export async function POST(req) {
   if (mode === "cashfree" && !cashfreeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503);
   if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.");
 
+  // Flood guard: one device can't pile up more than 8 unpaid orders in 10 minutes.
+  const client = clientHash(req);
+  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { count: recent } = await db
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("client_hash", client)
+    .eq("status", "awaiting_payment")
+    .gte("created_at", since);
+  if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429);
+
   const { data: order, error } = await db
     .from("orders")
-    .insert({ shop_id: shopId, items, amount, payment_mode: mode })
+    .insert({ shop_id: shopId, items, amount, payment_mode: mode, client_hash: client })
     .select("id, access_code")
     .single();
   if (error) return fail("Could not create the order", 500);

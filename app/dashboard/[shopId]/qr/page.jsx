@@ -42,6 +42,10 @@ function QrPoster({ shop }) {
           <button className="btn-red" onClick={() => window.print()}>Print poster</button>
           <button className="btn-soft" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
           <a className="btn btn-soft" href={url} target="_blank" rel="noreferrer">Open customer menu</a>
+          <a className="btn" style={{ background: "#25d366", color: "#08321a" }} target="_blank" rel="noreferrer"
+            href={`https://wa.me/?text=${encodeURIComponent(`☕ ${shop.name}: order & pay on your phone, collect with a token.\n${url}`)}`}>
+            Share on WhatsApp
+          </a>
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ export default function ShopTabs({ shop }) {
     ["kot", "KOT screen"],
     ["menu", "Menu"],
     ["qr", "Shop QR"],
+    ["report", "Sales report"],
   ];
   return (
     <div className="no-print" style={{ marginBottom: 20 }}>

@@ -2,11 +2,12 @@
 import { useEffect, useState } from "react";
 import Sheet from "@/components/customer/Sheet";
 import { rupees } from "@/lib/format";
+import Upsell from "@/components/customer/Upsell";
 
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
 // Cart preview: change quantities, remove items, then pay.
-export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose, onPaid }) {
+export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phone, setPhone] = useState("");
@@ -75,6 +76,7 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
           ))}
         </ul>
       )}
+      <Upsell item={upsellItem} t={t} onAdd={onAddUpsell} disabled={busy} />
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 20, margin: "14px 0 6px" }}>
         <span>{t.total}</span><span>{rupees(total)}</span>
       </div>
