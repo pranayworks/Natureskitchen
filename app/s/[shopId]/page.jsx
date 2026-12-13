@@ -1,18 +1,28 @@
 "use client";
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import CartBar from "@/components/customer/CartBar";
-import PayDialog from "@/components/customer/PayDialog";
+import { useLang } from "@/lib/i18n";
+import { lineKey, hasOptions } from "@/lib/options";
+import LangToggle from "@/components/customer/LangToggle";
 import ItemCard from "@/components/customer/ItemCard";
+import CartBar from "@/components/customer/CartBar";
+import CartSheet from "@/components/customer/CartSheet";
+import CustomizeSheet from "@/components/customer/CustomizeSheet";
+import UsualBanner from "@/components/customer/UsualBanner";
+
+const usualKey = (shopId) => `nk_usual_${shopId}`;
 
 export default function CustomerMenu({ params }) {
   const { shopId } = use(params);
   const router = useRouter();
+  const { lang, setLang, t, noteLabel } = useLang();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [cat, setCat] = useState("All");
-  const [cart, setCart] = useState({});
-  const [paying, setPaying] = useState(false);
+  const [cart, setCart] = useState({}); // key -> { itemId, notes, qty }
+  const [customizing, setCustomizing] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [usual, setUsual] = useState([]);
 
   useEffect(() => {
     fetch(`/api/shops/${shopId}/menu`)
@@ -22,55 +32,110 @@ export default function CustomerMenu({ params }) {
   }, [shopId]);
 
   const items = useMemo(() => data?.items || [], [data]);
-  const cats = ["All", ...new Set(items.map((i) => i.category))];
-  const lines = Object.entries(cart).map(([id, qty]) => ({ item: items.find((i) => i.id === id), qty })).filter((l) => l.item);
-  const change = (id, d) =>
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+
+  // Resolve saved {itemId, notes, qty} entries against today's menu.
+  const resolve = useCallback(
+    (entries) =>
+      entries
+        .map((e) => ({ ...e, key: lineKey(e.itemId, e.notes), item: byId.get(e.itemId), notes: e.notes || [] }))
+        .filter((l) => l.item && !l.item.counter_only),
+    [byId],
+  );
+
+  useEffect(() => {
+    if (!items.length) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(usualKey(shopId)) || "[]");
+      setUsual(resolve(Array.isArray(saved) ? saved : []));
+    } catch {}
+  }, [items, shopId, resolve]);
+
+  const lines = resolve(Object.values(cart));
+  const count = lines.reduce((s, l) => s + l.qty, 0);
+  const total = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
+  const qtyOf = (id) => lines.filter((l) => l.item.id === id).reduce((s, l) => s + l.qty, 0);
+
+  const addLine = (itemId, notes, qty) =>
     setCart((c) => {
-      const q = Math.max(0, Math.min(20, (c[id] || 0) + d));
-      const next = { ...c, [id]: q };
-      if (!q) delete next[id];
+      const key = lineKey(itemId, notes);
+      const prev = c[key];
+      return { ...c, [key]: { itemId, notes, qty: Math.min(20, (prev?.qty || 0) + qty) } };
+    });
+  const changeLine = (key, d) =>
+    setCart((c) => {
+      const prev = c[key];
+      if (!prev) return c;
+      const qty = Math.min(20, prev.qty + d);
+      const next = { ...c };
+      if (qty <= 0) delete next[key];
+      else next[key] = { ...prev, qty };
       return next;
     });
 
+  const onAdd = (item) => (hasOptions(item.category, item.name) ? setCustomizing(item) : addLine(item.id, [], 1));
+  const onMinus = (item) => changeLine(lineKey(item.id, []), -1);
+
+  const reorder = () => {
+    const next = {};
+    for (const l of usual) next[l.key] = { itemId: l.item.id, notes: l.notes, qty: l.qty };
+    setCart(next);
+    setCartOpen(true);
+  };
+
+  const onPaid = (order, { redirect }) => {
+    try {
+      localStorage.setItem(usualKey(shopId), JSON.stringify(lines.map((l) => ({ itemId: l.item.id, notes: l.notes, qty: l.qty }))));
+    } catch {}
+    if (redirect) window.location.href = redirect; // PhonePe checkout, then back to the token page
+    else router.push(`/s/${shopId}/o/${order.orderId}?c=${order.code}`);
+  };
+
   if (error) return <main className="wrap" style={{ padding: 40 }}><p className="err">{error}</p></main>;
-  if (!data) return <main className="wrap" style={{ padding: 40 }}><p className="muted">Loading menu…</p></main>;
-  const { shop } = data;
+  if (!data) return <main className="wrap" style={{ padding: 40 }}><p className="muted">{t.loading}</p></main>;
+  const { shop, popular = [] } = data;
+  const cats = ["All", ...new Set(items.map((i) => i.category))];
 
   return (
     <main style={{ paddingBottom: 110 }}>
       <header className="band">
-        <div className="wrap" style={{ padding: "24px 16px 18px", maxWidth: 760 }}>
-          <h1 style={{ fontSize: 30 }}>{shop.name}</h1>
-          <p style={{ margin: "4px 0 0", opacity: 0.85 }}>{shop.area ? `${shop.area} · ` : ""}Order, pay, then collect with your token</p>
+        <div className="wrap row" style={{ padding: "22px 16px 18px", maxWidth: 760, justifyContent: "space-between", alignItems: "flex-start" }}>
+          <div>
+            <h1 style={{ fontSize: 30 }}>{shop.name}</h1>
+            <p style={{ margin: "4px 0 0", opacity: 0.85 }}>{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
+          </div>
+          <LangToggle lang={lang} setLang={setLang} />
         </div>
       </header>
-      {shop.payment_mode === "test" && <div className="banner">Test mode: payment is simulated, no money is charged.</div>}
+      {shop.payment_mode === "test" && <div className="banner">{t.testMode}</div>}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!shop.accepting_orders ? (
-          <p className="card" style={{ textAlign: "center", fontSize: 18 }}>QR ordering is paused right now. Please order at the counter.</p>
+          <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.paused}</p>
         ) : (
           <>
+            <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />
             <div className="tabs" style={{ marginBottom: 14 }}>
               {cats.map((c) => (
-                <button key={c} className="chip" aria-pressed={c === cat} onClick={() => setCat(c)}>{c}</button>
+                <button key={c} className="chip" aria-pressed={c === cat} onClick={() => setCat(c)}>{c === "All" ? t.all : c}</button>
               ))}
             </div>
             <div className="grid">
               {items.filter((i) => cat === "All" || i.category === cat).map((i) => (
-                <ItemCard key={i.id} item={i} qty={cart[i.id] || 0} onChange={change} />
+                <ItemCard key={i.id} item={i} qty={qtyOf(i.id)} popular={popular.includes(i.id)} t={t}
+                  onAdd={() => onAdd(i)} onMinus={() => onMinus(i)} />
               ))}
             </div>
           </>
         )}
       </div>
-      <CartBar lines={lines} onPay={() => setPaying(true)} />
-      {paying && (
-        <PayDialog
-          shop={shop}
-          lines={lines}
-          onClose={() => setPaying(false)}
-          onPaid={(o) => router.push(`/s/${shopId}/o/${o.orderId}?c=${o.code}`)}
-        />
+      <CartBar count={count} total={total} t={t} onOpen={() => setCartOpen(true)} />
+      {customizing && (
+        <CustomizeSheet item={customizing} t={t} noteLabel={noteLabel} onClose={() => setCustomizing(null)}
+          onAdd={(notes, qty) => { addLine(customizing.id, notes, qty); setCustomizing(null); }} />
+      )}
+      {cartOpen && (
+        <CartSheet shop={shop} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
+          onClose={() => setCartOpen(false)} onPaid={onPaid} />
       )}
     </main>
   );

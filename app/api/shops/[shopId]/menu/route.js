@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { isUuid } from "@/lib/format";
+import { isUuid, indiaToday } from "@/lib/format";
+import { popularItemIds } from "@/lib/order";
 
 export const dynamic = "force-dynamic";
 
@@ -24,5 +25,14 @@ export async function GET(_req, { params }) {
     .order("sort_order")
     .order("name");
   if (error) return NextResponse.json({ error: "Could not load the menu" }, { status: 500 });
-  return NextResponse.json({ shop, items });
+
+  // "Popular today" badges from today's paid orders.
+  const { data: today } = await db
+    .from("orders")
+    .select("items")
+    .eq("shop_id", shopId)
+    .eq("day", indiaToday())
+    .in("status", ["paid", "handed_over"])
+    .limit(500);
+  return NextResponse.json({ shop, items, popular: popularItemIds(today || []) });
 }

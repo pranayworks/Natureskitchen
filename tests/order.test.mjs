@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateLines, priceOrder } from "../lib/order.js";
+import { validateLines, priceOrder, popularItemIds } from "../lib/order.js";
+import { cleanNotes, hasOptions } from "../lib/options.js";
 
 const menu = [
   { id: "tea", name: "Tea", price: 12, available: true, counter_only: false },
@@ -26,10 +27,37 @@ test("duplicate lines merge and quantity is capped", () => {
   assert.equal(items[0].qty, 20);
 });
 
+test("same tea with different notes stays as separate lines", () => {
+  const { items, amount } = priceOrder(
+    [{ itemId: "tea", qty: 1, notes: ["Less sugar"] }, { itemId: "tea", qty: 2, notes: [] }, { itemId: "tea", qty: 1, notes: ["Less sugar"] }],
+    menu,
+  );
+  assert.equal(items.length, 2);
+  assert.deepEqual(items.map((i) => [i.qty, i.notes]), [[2, ["Less sugar"]], [2, []]]);
+  assert.equal(amount, 48);
+});
+
+test("unknown and contradictory notes are cleaned", () => {
+  assert.deepEqual(cleanNotes(["Less sugar", "No sugar", "<script>", "Strong", "Light"]), ["No sugar", "Strong"]);
+  assert.deepEqual(cleanNotes("x"), []);
+});
+
+test("drinks get customisation, snacks do not", () => {
+  assert.equal(hasOptions("Tea", "Ginger tea"), true);
+  assert.equal(hasOptions("Beverages", "Badam milk"), true);
+  assert.equal(hasOptions("Snacks", "Samosa"), false);
+});
+
 test("bad input is rejected", () => {
   assert.equal(validateLines([]), null);
   assert.equal(validateLines([{ itemId: "tea", qty: 0 }]), null);
   assert.equal(validateLines([{ itemId: "tea", qty: 1.5 }]), null);
   assert.equal(validateLines([{ itemId: 5, qty: 1 }]), null);
-  assert.deepEqual(validateLines([{ itemId: "tea", qty: "2" }]), [{ itemId: "tea", qty: 2 }]);
+  assert.equal(validateLines([{ itemId: "tea", qty: 1, notes: "x" }]), null);
+  assert.deepEqual(validateLines([{ itemId: "tea", qty: "2" }]), [{ itemId: "tea", qty: 2, notes: [] }]);
+});
+
+test("popular items need at least 2 cups", () => {
+  const orders = [{ items: [{ item_id: "tea", qty: 3 }, { item_id: "coffee", qty: 1 }] }, { items: [{ item_id: "coffee", qty: 1 }] }];
+  assert.deepEqual(popularItemIds(orders), ["tea", "coffee"]);
 });

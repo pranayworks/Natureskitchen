@@ -1,0 +1,34 @@
+"use client";
+import { useState } from "react";
+import Sheet from "@/components/customer/Sheet";
+import { NOTE_OPTIONS, cleanNotes } from "@/lib/options";
+import { rupees } from "@/lib/format";
+
+// "How do you like it?" for tea and coffee: sugar, strength, temperature, quantity.
+export default function CustomizeSheet({ item, t, noteLabel, onAdd, onClose }) {
+  const [notes, setNotes] = useState([]);
+  const [qty, setQty] = useState(1);
+  const toggle = (n) => setNotes((cur) => cleanNotes(cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]));
+
+  return (
+    <Sheet title={item.name} onClose={onClose}>
+      <p style={{ margin: "0 0 10px", fontWeight: 600 }}>{t.customise}</p>
+      <div className="row" style={{ gap: 8, marginBottom: 18 }}>
+        {NOTE_OPTIONS.map((n) => (
+          <button key={n} className="note-chip" aria-pressed={notes.includes(n)} onClick={() => toggle(n)}>{noteLabel(n)}</button>
+        ))}
+      </div>
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 18 }}>
+        <span style={{ fontWeight: 600 }}>{t.qty}</span>
+        <div className="row" style={{ gap: 10 }}>
+          <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Less">−</button>
+          <span style={{ minWidth: 24, textAlign: "center", fontWeight: 800, fontSize: 20 }}>{qty}</span>
+          <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={() => setQty((q) => Math.min(20, q + 1))} aria-label="More">+</button>
+        </div>
+      </div>
+      <button className="btn-red" style={{ width: "100%", minHeight: 50, fontSize: 17 }} onClick={() => onAdd(notes, qty)}>
+        {t.addToCart(rupees(qty * item.price))}
+      </button>
+    </Sheet>
+  );
+}

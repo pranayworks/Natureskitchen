@@ -10,8 +10,11 @@ export default function KotSlip({ order, shopName }) {
       <div style={{ textAlign: "center" }}>KOT · {indiaTime(order.paid_at)}</div>
       <div style={{ textAlign: "center", fontSize: 28, fontWeight: 700, margin: "4px 0" }}>TOKEN {order.token}</div>
       <div style={{ borderTop: "1px dashed #000" }} />
-      {order.items.map((i) => (
-        <div key={i.item_id} style={line}><span>{i.qty} x {i.name}</span><span>{rupees(i.qty * i.price)}</span></div>
+      {order.items.map((i, idx) => (
+        <div key={idx}>
+          <div style={line}><span>{i.qty} x {i.name}</span><span>{rupees(i.qty * i.price)}</span></div>
+          {i.notes?.length > 0 && <div style={{ fontWeight: 700 }}>  * {i.notes.join(", ")}</div>}
+        </div>
       ))}
       <div style={{ borderTop: "1px dashed #000" }} />
       <div style={{ ...line, fontWeight: 700 }}><span>PAID</span><span>{rupees(order.amount)}</span></div>

@@ -43,6 +43,22 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
 .tabs a { flex: none; text-decoration: none; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-weight: 600; }
 .tabs a[aria-current="page"] { background: var(--red); border-color: var(--red); color: #fff; }
+.sheet-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .5); display: flex; align-items: flex-end; justify-content: center; z-index: 20; animation: fade .15s ease-out; }
+.sheet { background: var(--card); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow: auto; border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); animation: rise .2s ease-out; outline: none; }
+@keyframes rise { from { transform: translateY(40px); opacity: .4; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { 50% { transform: scale(1.12); } }
+.bump { animation: pop .3s ease-out; }
+.note-chip { min-height: 40px; border-radius: 999px; padding: 0 14px; background: var(--soft); color: var(--ink); border: 1px solid var(--line); font-weight: 600; }
+.note-chip[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+.badge { display: inline-block; background: var(--tur); color: #22110c; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.notes { color: var(--red); font-size: 13px; font-weight: 600; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 16px 0 6px; }
+.steps div { text-align: center; font-size: 12px; font-weight: 600; color: var(--mute); }
+.steps div::before { content: ""; display: block; height: 6px; border-radius: 3px; background: var(--line); margin-bottom: 6px; }
+.steps div.on { color: var(--ink); }
+.steps div.on::before { background: var(--ok); }
+.ready-box { background: var(--ok); color: #fff; border-radius: 16px; padding: 14px; font-weight: 800; font-size: 18px; animation: pop .6s ease-out 2; }
 .slip { display: none; }
 @media print {
   body { background: #fff; color: #000; }

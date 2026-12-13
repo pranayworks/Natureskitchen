@@ -1,0 +1,79 @@
+"use client";
+import { useState } from "react";
+import Sheet from "@/components/customer/Sheet";
+import { rupees } from "@/lib/format";
+
+// Cart preview: change quantities, remove items, then pay.
+export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose, onPaid }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const total = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
+
+  const pay = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shopId: shop.id, lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes })) }),
+      });
+      const order = await res.json();
+      if (!res.ok) throw new Error(order.error || "Could not place the order");
+      if (order.mode === "phonepe") {
+        onPaid(order, { redirect: order.redirectUrl });
+        return;
+      }
+      const r = await fetch(`/api/orders/${order.orderId}/test-pay`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: order.code }),
+      });
+      if (!r.ok) throw new Error((await r.json()).error || "Payment failed");
+      onPaid(order, {});
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet title={t.yourCart} onClose={onClose} busy={busy}>
+      {lines.length === 0 ? (
+        <p className="muted">{t.empty}</p>
+      ) : (
+        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          {lines.map((l) => (
+            <li key={l.key} className="row" style={{ justifyContent: "space-between", padding: "10px 0", borderBottom: "1px dashed var(--line)", flexWrap: "nowrap" }}>
+              <div>
+                <div style={{ fontWeight: 700 }}>{l.item.name}</div>
+                {l.notes.length > 0 && <div className="notes">{l.notes.map(noteLabel).join(" · ")}</div>}
+                <div className="muted" style={{ fontSize: 14 }}>{rupees(l.item.price)} × {l.qty} = <strong>{rupees(l.qty * l.item.price)}</strong></div>
+              </div>
+              <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                <button className="btn-soft" style={{ width: 40, minHeight: 40, padding: 0, fontSize: 20 }} disabled={busy}
+                  onClick={() => onChange(l.key, -1)} aria-label={l.qty === 1 ? `${t.remove} ${l.item.name}` : `One less ${l.item.name}`}>
+                  {l.qty === 1 ? "🗑" : "−"}
+                </button>
+                <span style={{ minWidth: 20, textAlign: "center", fontWeight: 800 }}>{l.qty}</span>
+                <button className="btn-soft" style={{ width: 40, minHeight: 40, padding: 0, fontSize: 20 }} disabled={busy}
+                  onClick={() => onChange(l.key, 1)} aria-label={`One more ${l.item.name}`}>+</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 20, margin: "14px 0 6px" }}>
+        <span>{t.total}</span><span>{rupees(total)}</span>
+      </div>
+      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{shop.payment_mode === "test" ? t.testPay : t.tokenNote}</p>
+      {error && <p className="err" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn-soft" onClick={onClose} disabled={busy}>{t.addMore}</button>
+        <button className="btn-ok" style={{ flex: 1, fontSize: 17, minHeight: 50 }} onClick={pay} disabled={busy || !lines.length}>
+          {busy ? t.processing : t.pay(rupees(total))}
+        </button>
+      </div>
+    </Sheet>
+  );
+}

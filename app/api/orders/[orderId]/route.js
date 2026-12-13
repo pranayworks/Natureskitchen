@@ -14,7 +14,7 @@ export async function GET(req, { params }) {
   const db = supabaseAdmin();
   const { data: order } = await db
     .from("orders")
-    .select("id, shop_id, token, items, amount, status, payment_mode, payment_ref, access_code, shops(name)")
+    .select("id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, shops(name)")
     .eq("id", orderId)
     .maybeSingle();
   if (!order || order.access_code !== code) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -32,7 +32,23 @@ export async function GET(req, { params }) {
     }
   }
 
+  // How many paid orders before this one are still being prepared.
+  let ahead = 0;
+  if (status === "paid" && token && !order.ready_at) {
+    const { count } = await db
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", order.shop_id)
+      .eq("day", order.day)
+      .eq("status", "paid")
+      .is("ready_at", null)
+      .lt("token", token);
+    ahead = count || 0;
+  }
+
   return NextResponse.json({
+    ready: !!order.ready_at,
+    ahead,
     shopId: order.shop_id,
     shopName: order.shops?.name || "",
     token,

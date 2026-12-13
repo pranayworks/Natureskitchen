@@ -1,68 +1,108 @@
 "use client";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Suspense } from "react";
 import { rupees } from "@/lib/format";
+import { useLang } from "@/lib/i18n";
+import LangToggle from "@/components/customer/LangToggle";
 
-const statusText = {
-  awaiting_payment: "Waiting for payment confirmation…",
-  paid: "Paid. Show this token at the counter.",
-  handed_over: "Collected. Thank you!",
-  cancelled: "This order was cancelled.",
-};
+// Buzz and chime once when the order becomes ready.
+function announceReady() {
+  try { navigator.vibrate?.([300, 150, 300, 150, 600]); } catch {}
+  try {
+    const ctx = new AudioContext();
+    [0, 0.25, 0.5].forEach((at, i) => {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = [660, 880, 990][i];
+      osc.connect(ctx.destination);
+      osc.start(ctx.currentTime + at);
+      osc.stop(ctx.currentTime + at + 0.18);
+    });
+  } catch {}
+}
 
 function TokenView({ orderId }) {
   const code = useSearchParams().get("c");
+  const { lang, setLang, t, noteLabel } = useLang();
   const [o, setO] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(false);
+  const wasReady = useRef(null);
 
   useEffect(() => {
-    if (!code) return setError("This link is incomplete.");
+    if (!code) return setError(true);
     let stop = false;
+    let timer;
     let tries = 0;
     const load = async () => {
       const r = await fetch(`/api/orders/${orderId}?c=${encodeURIComponent(code)}`, { cache: "no-store" });
-      if (!r.ok) return setError("Order not found.");
-      const data = await r.json();
       if (stop) return;
+      if (!r.ok) return setError(true);
+      const data = await r.json();
       setO(data);
-      // Keep checking while the payment is pending (up to ~3 minutes), then every 15 s until collected.
-      if (data.status === "awaiting_payment" && tries++ < 60) setTimeout(load, 3000);
-      else if (data.status === "paid") setTimeout(load, 15000);
+      if (data.status === "awaiting_payment" && tries++ < 60) timer = setTimeout(load, 3000);
+      else if (data.status === "paid") timer = setTimeout(load, data.ready ? 15000 : 5000);
     };
     load();
-    return () => { stop = true; };
+    return () => { stop = true; clearTimeout(timer); };
   }, [orderId, code]);
 
-  if (error) return <p className="err">{error}</p>;
-  if (!o) return <p className="muted">Loading…</p>;
+  useEffect(() => {
+    if (!o) return;
+    const ready = o.status === "paid" && o.ready;
+    if (wasReady.current === false && ready) announceReady();
+    wasReady.current = ready;
+  }, [o]);
+
+  if (error) return <p className="err">{t.notFound}</p>;
+  if (!o) return <p className="muted">{t.loading}</p>;
+
+  const step = o.status === "handed_over" ? 4 : o.status === "paid" ? (o.ready ? 3 : 2) : 0;
+  const steps = [t.stepPaid, t.stepPreparing, t.stepReady, t.stepCollected];
 
   return (
-    <div className="card" style={{ textAlign: "center", padding: 24 }}>
-      <p className="muted" style={{ margin: 0 }}>{o.shopName}</p>
+    <div className="card" style={{ textAlign: "center", padding: 22 }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <span className="muted">{o.shopName}</span>
+        <div style={{ background: "var(--red)", borderRadius: 999, padding: 3 }}><LangToggle lang={lang} setLang={setLang} /></div>
+      </div>
       {o.token ? (
         <>
-          <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>Your token number</p>
+          <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>{t.yourToken}</p>
           <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>
-          <p className="te">ఈ టోకెన్ నంబర్ కౌంటర్ దగ్గర చూపించండి</p>
+          <p style={{ margin: "6px 0 0" }}>{t.showToken}</p>
         </>
       ) : (
-        <p style={{ fontSize: 20, fontWeight: 800 }}>No token yet</p>
+        <p style={{ fontSize: 20, fontWeight: 800 }}>{t.noToken}</p>
       )}
-      <p style={{ fontWeight: 600 }}>{statusText[o.status]}</p>
-      <ul style={{ listStyle: "none", padding: 0, textAlign: "left" }}>
-        {o.items.map((i) => (
-          <li key={i.item_id} className="row" style={{ justifyContent: "space-between", padding: "5px 0", borderBottom: "1px dashed var(--line)" }}>
-            <span>{i.qty} × {i.name}</span><span>{rupees(i.qty * i.price)}</span>
+
+      {step > 0 && (
+        <div className="steps" aria-label="Order progress">
+          {steps.map((label, i) => <div key={label} className={i < step ? "on" : ""}>{label}</div>)}
+        </div>
+      )}
+
+      {o.status === "awaiting_payment" && <p style={{ fontWeight: 600 }}>{t.waitingPay}</p>}
+      {o.status === "paid" && !o.ready && <p style={{ fontWeight: 700, fontSize: 18 }} role="status">{t.ahead(o.ahead)}</p>}
+      {o.status === "paid" && o.ready && <div className="ready-box" role="alert">🔔 {t.readyNow}</div>}
+      {o.status === "handed_over" && <p style={{ fontWeight: 700 }}>{t.collected}</p>}
+      {o.status === "cancelled" && <p className="err">{t.cancelled}</p>}
+
+      <ul style={{ listStyle: "none", padding: 0, textAlign: "left", marginTop: 16 }}>
+        {o.items.map((i, idx) => (
+          <li key={idx} className="row" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "1px dashed var(--line)", flexWrap: "nowrap" }}>
+            <span>
+              {i.qty} × {i.name}
+              {i.notes?.length > 0 && <span className="notes" style={{ display: "block" }}>{i.notes.map(noteLabel).join(" · ")}</span>}
+            </span>
+            <span>{rupees(i.qty * i.price)}</span>
           </li>
         ))}
       </ul>
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 18 }}>
-        <span>{o.token ? "Paid" : "Total"}</span><span>{rupees(o.amount)}</span>
+        <span>{o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>Ref {o.paymentRef}</p>}
-      <Link href={`/s/${o.shopId}`} className="btn btn-soft" style={{ marginTop: 16, width: "100%" }}>Order something else</Link>
+      <Link href={`/s/${o.shopId}`} className="btn btn-soft" style={{ marginTop: 16, width: "100%" }}>{t.orderMore}</Link>
     </div>
   );
 }
@@ -70,7 +110,7 @@ function TokenView({ orderId }) {
 export default function TokenPage({ params }) {
   const { orderId } = use(params);
   return (
-    <main className="wrap" style={{ maxWidth: 420, padding: "32px 16px" }}>
+    <main className="wrap" style={{ maxWidth: 440, padding: "28px 16px" }}>
       <Suspense fallback={<p className="muted">Loading…</p>}>
         <TokenView orderId={orderId} />
       </Suspense>

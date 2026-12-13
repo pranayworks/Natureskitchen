@@ -184,3 +184,27 @@ grant select on public.orders to authenticated;
 revoke truncate, trigger, references on public.shops, public.menu_items, public.orders, public.token_counters from anon, authenticated;
 revoke all on public.token_counters from anon, authenticated;
 revoke all on public.shops, public.menu_items, public.orders from anon;
+
+-- ---------- Order ready (staff tap "Ready", customer's phone buzzes) ----------
+alter table public.orders add column if not exists ready_at timestamptz;
+
+create or replace function public.mark_ready(p_shop_id uuid, p_token integer)
+returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+begin
+  if not exists (select 1 from public.shops where id = p_shop_id and owner_id = auth.uid()) then
+    raise exception 'not your shop';
+  end if;
+  select * into o from public.orders
+   where shop_id = p_shop_id and day = public.india_today() and token = p_token
+   for update;
+  if not found or o.status <> 'paid' then
+    return json_build_object('ok', false, 'message', format('Token #%s is not a pending paid order.', p_token));
+  end if;
+  update public.orders set ready_at = coalesce(ready_at, now()) where id = o.id;
+  return json_build_object('ok', true, 'message', format('Token #%s marked ready.', p_token));
+end $$;
+revoke all on function public.mark_ready(uuid, integer) from public, anon;
+grant execute on function public.mark_ready(uuid, integer) to authenticated;

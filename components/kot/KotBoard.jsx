@@ -15,7 +15,7 @@ export default function KotBoard({ shop }) {
   const load = useCallback(async () => {
     const { data } = await supabaseBrowser()
       .from("orders")
-      .select("id, token, items, amount, status, paid_at, payment_ref")
+      .select("id, token, items, amount, status, paid_at, payment_ref, ready_at")
       .eq("shop_id", shop.id)
       .eq("day", indiaToday())
       .in("status", ["paid", "handed_over"])
