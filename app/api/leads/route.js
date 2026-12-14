@@ -4,6 +4,8 @@ import { clientHash, cleanText } from "@/lib/secure";
 import { isPlatformAdmin } from "@/lib/admin";
 import { logActivity } from "@/lib/activity";
 import { sendLeadEmail } from "@/lib/leadEmail";
+import { getPlans } from "@/lib/plansData";
+import { selectCompat, writeCompat } from "@/lib/dbCompat";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +58,19 @@ export async function POST(req) {
   const { count } = await db.from("leads").select("id", { count: "exact", head: true }).eq("client_hash", client).gte("created_at", since);
   if ((count || 0) >= 5) return fail("We already have your request. We'll call you soon!", 429);
 
-  const { data: saved, error } = await db.from("leads").insert({ ...lead, client_hash: client }).select("id").single();
+  // The plan picked on the pricing page, if any (only real, active plans are kept).
+  if (lead.source === "demo" && typeof body.plan === "string" && body.plan) {
+    const { plans } = await getPlans({ includeHidden: false });
+    const plan = plans.find((p) => p.key === body.plan);
+    if (plan) {
+      lead.plan_key = plan.key;
+      lead.billing_cycle = body.cycle === "yearly" ? "yearly" : "monthly";
+      lead.plan_label = `${plan.name} · ${lead.billing_cycle === "yearly" ? "Yearly" : "Monthly"}`;
+    }
+  }
+  const row = { ...lead };
+  delete row.plan_label; // only for the email
+  const { data: saved, error } = await writeCompat((r) => db.from("leads").insert(r).select("id").single(), { ...row, client_hash: client }, ["plan_key", "billing_cycle"]);
   if (error) return fail("Could not send. Please try again or WhatsApp us.", 500);
   await sendLeadEmail({ ...lead, id: saved?.id }); // never throws; the lead is already saved
   return NextResponse.json({ ok: true });
@@ -65,11 +79,9 @@ export async function POST(req) {
 // Leads list and status updates: only for platform admins (PLATFORM_ADMIN_EMAILS).
 export async function GET(req) {
   if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
-  const { data, error } = await supabaseAdmin()
-    .from("leads")
-    .select("id, name, phone, shop_name, shop_type, area, message, status, created_at, preferred_at, source, referrer_name, referrer_phone")
-    .order("created_at", { ascending: false })
-    .limit(500);
+  const { data, error } = await selectCompat((c) => supabaseAdmin().from("leads").select(c).order("created_at", { ascending: false }).limit(500),
+    "id, name, phone, shop_name, shop_type, area, message, status, created_at, preferred_at, source, referrer_name, referrer_phone, plan_key, billing_cycle",
+    ["plan_key", "billing_cycle"]);
   if (error) return fail("Could not load leads", 500);
   return NextResponse.json({ leads: data });
 }

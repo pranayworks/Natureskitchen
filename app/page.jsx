@@ -7,6 +7,7 @@ import DemoForm from "@/components/marketing/DemoForm";
 import PageShell from "@/components/site/PageShell";
 import NextSteps from "@/components/site/NextSteps";
 import { getPublicStats, getTestimonials, getShowcaseShops } from "@/lib/publicData";
+import { getPlans } from "@/lib/plansData";
 
 export const metadata = {
   title: "Paytoken · Pay first. Collect with a token. No more khata.",
@@ -19,7 +20,7 @@ export const revalidate = 60;
 
 // Home: the short version. Details live on their own pages (see the menu bar).
 export default async function Home() {
-  const [stats, testimonials, shops] = await Promise.all([getPublicStats(), getTestimonials(), getShowcaseShops()]);
+  const [stats, testimonials, shops, { plans }] = await Promise.all([getPublicStats(), getTestimonials(), getShowcaseShops(), getPlans({ website: true })]);
   return (
     <PageShell>
       <Hero />
@@ -28,7 +29,7 @@ export default async function Home() {
       <LiveDemo />
       <Proof stats={stats} testimonials={testimonials} shops={shops} />
       <NextSteps />
-      <DemoForm />
+      <DemoForm plans={plans} />
     </PageShell>
   );
 }

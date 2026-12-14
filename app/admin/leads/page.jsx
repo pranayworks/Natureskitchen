@@ -17,6 +17,10 @@ export default function LeadsPage() {
   const user = useOwner();
   const api = useAdminApi("/api/leads");
   const sales = useAdminApi("/api/admin/sales");
+  const plansApi = useAdminApi("/api/admin/plans");
+  const [plans, setPlans] = useState([]);
+  useEffect(() => { plansApi("GET").then((r) => r.ok && setPlans(r.plans)); }, [plansApi]);
+  const planLabel = (l) => { const p = plans.find((x) => x.key === l.plan_key); return l.plan_key ? `${p ? p.name : l.plan_key} · ${l.billing_cycle === "yearly" ? "Yearly" : "Monthly"}` : ""; };
   const [leads, setLeads] = useState(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState(null);
@@ -48,7 +52,7 @@ export default function LeadsPage() {
   const month = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 7);
 
   const exportCsv = () => downloadCsv("paytoken-demo-requests.csv", [
-    [(l) => when(l.created_at), "Received"], ["name", "Name"], ["phone", "Phone"], ["shop_name", "Shop"], ["shop_type", "Type"], ["area", "Area"],
+    [(l) => when(l.created_at), "Received"], ["name", "Name"], ["phone", "Phone"], ["shop_name", "Shop"], ["shop_type", "Type"], [(l) => planLabel(l), "Plan chosen"], ["area", "Area"],
     [(l) => (l.preferred_at ? when(l.preferred_at) : ""), "Preferred time"], ["message", "Message"], ["status", "Status"], ["source", "Source"], ["referrer_name", "Referred by"],
   ], shown);
 
@@ -87,6 +91,7 @@ export default function LeadsPage() {
                     </div>
                     <div className="ad-actions" style={{ alignItems: "center" }}>
                       {l.source === "referral" && <Badge tone="purple">Referral</Badge>}
+                      {l.plan_key && <Badge tone="amber">Wants: {planLabel(l)}</Badge>}
                       <select value={l.status} onChange={(e) => setStatus(l.id, e.target.value)} aria-label={`Status for ${l.shop_name}`} style={{ minHeight: 32 }}>
                         {STATUSES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
                       </select>

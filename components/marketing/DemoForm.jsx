@@ -1,12 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { planPrice } from "@/lib/plans";
+import { rupees } from "@/lib/format";
 import { whatsappSalesLink } from "@/lib/site";
 
 const TYPES = ["Tea / coffee stall", "Tiffin centre", "Juice / beverages", "Fast food", "Bakery / sweets", "Restaurant", "Other"];
 
 // "Book a free demo": saves the lead and offers WhatsApp for a faster reply.
-export default function DemoForm() {
-  const [f, setF] = useState({ name: "", phone: "", shopName: "", shopType: TYPES[0], area: "", message: "", preferredAt: "", website: "" });
+export default function DemoForm({ plans = [] }) {
+  const [f, setF] = useState({ name: "", phone: "", shopName: "", shopType: TYPES[0], area: "", message: "", preferredAt: "", website: "", plan: "", cycle: "monthly" });
+  // Coming from "Choose plan" on the pricing page: /?plan=busy&cycle=yearly#demo
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const key = q.get("plan");
+    if (key && plans.some((p) => p.key === key)) setF((v) => ({ ...v, plan: key, cycle: q.get("cycle") === "yearly" ? "yearly" : "monthly" }));
+  }, [plans]);
+  const optionLabel = (p) => {
+    const m = planPrice(p, "monthly"), y = planPrice(p, "yearly");
+    return `${p.name}${m !== null ? ` · ${rupees(m)}/month` : ""}${y !== null ? ` or ${rupees(y)}/year` : ""}`;
+  };
   const [state, setState] = useState({ busy: false, done: false, error: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const wa = whatsappSalesLink(`Hi Paytoken! I'd like a demo for my shop${f.shopName ? ` "${f.shopName}"` : ""}${f.area ? ` in ${f.area}` : ""}.`);
@@ -39,6 +51,17 @@ export default function DemoForm() {
             <label>Shop name<input required minLength={2} maxLength={100} value={f.shopName} onChange={set("shopName")} /></label>
             <label>Type of shop<select value={f.shopType} onChange={set("shopType")}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
             <label>Area / city<input maxLength={100} value={f.area} onChange={set("area")} placeholder="e.g. Gachibowli, Hyderabad" /></label>
+            {plans.length > 0 && (
+              <label>Plan you&apos;re interested in
+                <select value={f.plan ? `${f.plan}|${f.cycle}` : ""} onChange={(e) => { const [plan, cycle] = e.target.value.split("|"); setF({ ...f, plan: plan || "", cycle: cycle || "monthly" }); }}>
+                  <option value="">Not sure yet</option>
+                  {plans.map((p) => [
+                    <option key={`${p.key}m`} value={`${p.key}|monthly`}>{optionLabel(p)}{planPrice(p, "yearly") !== null ? " (pay monthly)" : ""}</option>,
+                    planPrice(p, "yearly") !== null ? <option key={`${p.key}y`} value={`${p.key}|yearly`}>{p.name} · pay yearly</option> : null,
+                  ])}
+                </select>
+              </label>
+            )}
             <label>Preferred day &amp; time (optional)<input type="datetime-local" value={f.preferredAt} onChange={set("preferredAt")} /></label>
             <label className="full">Anything you'd like us to know? (optional)
               <textarea rows={3} maxLength={500} value={f.message} onChange={set("message")} placeholder="e.g. about 200 teas a day, rush at 5 pm" /></label>

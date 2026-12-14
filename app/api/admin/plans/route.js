@@ -1,0 +1,87 @@
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isPlatformAdmin } from "@/lib/admin";
+import { isUuid } from "@/lib/format";
+import { logActivity } from "@/lib/activity";
+import { getPlans } from "@/lib/plansData";
+import { cleanPlan } from "@/lib/plans";
+
+export const dynamic = "force-dynamic";
+const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+const refreshSite = () => { try { revalidatePath("/pricing"); revalidatePath("/"); } catch { /* outside a request in tests */ } };
+const money = (v) => (v === null ? "no price" : `₹${v}`);
+
+// Plans & pricing for the team console. Every plan change also updates the website's pricing page.
+export async function GET(req) {
+  if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
+  const { plans, fromDatabase } = await getPlans();
+  return NextResponse.json({ plans, fromDatabase });
+}
+
+export async function POST(req) {
+  const actor = await isPlatformAdmin(req);
+  if (!actor) return fail("Not allowed", 403);
+  const b = await req.json().catch(() => null);
+  if (!b || typeof b.action !== "string") return fail("Invalid request");
+  const db = supabaseAdmin();
+  const now = new Date().toISOString();
+  const needTable = (error) => fail(error?.code === "42P01" || /plans/.test(error?.message || "") && /does not exist/.test(error?.message || "")
+    ? "Run the latest database update in Supabase first, then try again." : "Could not save", 500);
+
+  if (b.action === "create") {
+    const { plan, error: bad } = cleanPlan(b.plan);
+    if (bad) return fail(bad);
+    const { data: last } = await db.from("plans").select("sort").order("sort", { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await db.from("plans").insert({ ...plan, active: true, sort: (last?.sort || 0) + 1 }).select("id").single();
+    if (error) return error.code === "23505" ? fail("A plan with this name already exists") : needTable(error);
+    await logActivity(db, actor, { action: "Added plan", type: "plan", id: data.id, name: plan.name, details: `${money(plan.monthly_price)}/month, ${money(plan.yearly_price)}/year` });
+    refreshSite();
+    return NextResponse.json({ ok: true, id: data.id });
+  }
+
+  if (!isUuid(b.id)) return fail("Invalid plan");
+  const { data: cur } = await db.from("plans").select("*").eq("id", b.id).maybeSingle();
+  if (!cur) return fail("Plan not found", 404);
+
+  if (b.action === "update") {
+    const { plan, error: bad } = cleanPlan({ ...b.plan, key: cur.key, sort: cur.sort });
+    if (bad) return fail(bad);
+    const { error } = await db.from("plans").update({ ...plan, updated_at: now }).eq("id", cur.id);
+    if (error) return needTable(error);
+    const changes = [
+      cur.monthly_price !== plan.monthly_price && `monthly ${money(cur.monthly_price)} → ${money(plan.monthly_price)}`,
+      cur.yearly_price !== plan.yearly_price && `yearly ${money(cur.yearly_price)} → ${money(plan.yearly_price)}`,
+      cur.setup_fee !== plan.setup_fee && `setup ${money(cur.setup_fee)} → ${money(plan.setup_fee)}`,
+      cur.show_on_website !== plan.show_on_website && (plan.show_on_website ? "shown on website" : "hidden from website"),
+      cur.name !== plan.name && `renamed from ${cur.name}`,
+    ].filter(Boolean).join("; ");
+    await logActivity(db, actor, { action: "Edited plan", type: "plan", id: cur.id, name: plan.name, details: changes });
+    refreshSite();
+    return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === "archive" || b.action === "restore") {
+    const active = b.action === "restore";
+    const { error } = await db.from("plans").update({ active, updated_at: now }).eq("id", cur.id);
+    if (error) return needTable(error);
+    await logActivity(db, actor, { action: active ? "Restored plan" : "Archived plan", type: "plan", id: cur.id, name: cur.name });
+    refreshSite();
+    return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === "move") {
+    const dir = b.dir === "up" ? -1 : 1;
+    const { data: all } = await db.from("plans").select("id, sort").order("sort").order("created_at");
+    const list = all || [];
+    const i = list.findIndex((p) => p.id === cur.id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return NextResponse.json({ ok: true });
+    [list[i], list[j]] = [list[j], list[i]];
+    for (let k = 0; k < list.length; k++) await db.from("plans").update({ sort: k + 1 }).eq("id", list[k].id);
+    refreshSite();
+    return NextResponse.json({ ok: true });
+  }
+
+  return fail("Unknown action");
+}

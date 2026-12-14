@@ -10,7 +10,7 @@ import { welcomeMessage, waTo } from "./welcome";
 import { getInvoice } from "./invoice";
 import { useAdminApi } from "./useAdminApi";
 import { daysLeft, renewalMessage, checkInMessage, idleDays, invoiceNo, whenText } from "@/lib/renewal";
-import { SETUP_FEE, PAYMENT_KINDS, planKeyOf, planPrice } from "@/lib/plans";
+import { PAYMENT_KINDS, planOf, planPrice } from "@/lib/plans";
 import PlanPicker from "./PlanPicker";
 
 const fmtDate = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -47,7 +47,7 @@ function Usage({ u }) {
 }
 
 // One client: plan, payments, links, pause/resume, edit and the shop's bank payout.
-export default function ClientCard({ c, api, reload, cashfree, notify, startPanel = "", contact = "" }) {
+export default function ClientCard({ c, api, reload, cashfree, notify, startPanel = "", contact = "", plans = [] }) {
   const [panel, setPanel] = useState(startPanel); // "" | pay | edit | bank | history | log
   const [busy, setBusy] = useState(false);
   const state = clientState(c);
@@ -133,9 +133,9 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
         <button className="ad-btn small" onClick={() => toggle("log")}><History size={14} /> History</button>
       </div>
 
-      {panel === "pay" && <PaymentPanel c={c} act={act} busy={busy} close={() => setPanel("")} invoice={invoice} />}
+      {panel === "pay" && <PaymentPanel c={c} act={act} busy={busy} close={() => setPanel("")} invoice={invoice} plans={plans} />}
       {panel === "log" && <ClientLog id={c.id} />}
-      {panel === "edit" && <EditPanel c={c} act={act} busy={busy} close={() => setPanel("")} />}
+      {panel === "edit" && <EditPanel c={c} act={act} busy={busy} close={() => setPanel("")} plans={plans} />}
       {panel === "bank" && <BankPanel c={c} act={act} busy={busy} cashfree={cashfree} />}
       {panel === "history" && (
         <div className="ad-sub-panel" style={{ padding: 0 }}>
@@ -153,15 +153,17 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
   );
 }
 
-function PaymentPanel({ c, act, busy, close, invoice }) {
+function PaymentPanel({ c, act, busy, close, invoice, plans }) {
   const yearly = c.billing_cycle === "yearly";
-  const key = planKeyOf(c.plan_name);
+  const plan = planOf(c.plan_name, plans);
+  const other = planPrice(plan, yearly ? "monthly" : "yearly");
+  const setup = plan?.setup_fee || 0;
   const [f, setF] = useState({ amount: c.plan_amount ? String(c.plan_amount) : "", months: yearly ? "12" : "1", method: "UPI", paidOn: indiaToday(), note: "", kind: "plan" });
   // One-tap choices: this shop's own plan first, then the other cycle and the setup fee.
   const presets = [
     { label: `${yearly ? "Yearly" : "Monthly"} plan · ${rupees(c.plan_amount || 0)}`, amount: c.plan_amount, months: yearly ? 12 : 1, kind: "plan", show: c.plan_amount > 0 },
-    { label: `${yearly ? "Monthly" : "Yearly"} · ${rupees(planPrice(key, yearly ? "monthly" : "yearly"))}`, amount: planPrice(key, yearly ? "monthly" : "yearly"), months: yearly ? 1 : 12, kind: "plan", show: !!key },
-    { label: `Setup fee · ${rupees(SETUP_FEE)}`, amount: SETUP_FEE, months: 0, kind: "setup", show: !c.payments.some((p) => p.kind === "setup") },
+    { label: `${yearly ? "Monthly" : "Yearly"} · ${rupees(other || 0)}`, amount: other, months: yearly ? 1 : 12, kind: "plan", show: !!other },
+    { label: `Setup fee · ${rupees(setup)}`, amount: setup, months: 0, kind: "setup", show: setup > 0 && !c.payments.some((p) => p.kind === "setup") },
   ].filter((p) => p.show);
   const choose = (p) => setF({ ...f, amount: String(p.amount), months: String(p.months), kind: p.kind });
   const submit = async (e) => {
@@ -192,7 +194,7 @@ function PaymentPanel({ c, act, busy, close, invoice }) {
   );
 }
 
-function EditPanel({ c, act, busy, close }) {
+function EditPanel({ c, act, busy, close, plans }) {
   const [f, setF] = useState({
     planName: c.plan_name, planAmount: String(c.plan_amount || ""), billingCycle: c.billing_cycle === "yearly" ? "yearly" : "monthly", paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, note: c.admin_note,
     businessType: c.business_type, slug: c.slug || "", paymentMode: c.payment_mode === "cashfree" ? "cashfree" : "test", splitPercent: String(Number(c.split_percent)),
@@ -206,7 +208,7 @@ function EditPanel({ c, act, busy, close }) {
   };
   return (
     <form onSubmit={submit} className="ad-form ad-sub-panel">
-      <PlanPicker value={f} onChange={(v) => setF({ ...f, ...v })} />
+      <PlanPicker value={f} plans={plans} onChange={(v) => setF({ ...f, ...v })} />
       <label>Paid until<input type="date" value={f.paidUntil} onChange={set("paidUntil")} /></label>
       <label>Owner&apos;s WhatsApp<input inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
       <label>Type of shop<select value={f.businessType} onChange={set("businessType")}>{TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].label}</option>)}</select></label>

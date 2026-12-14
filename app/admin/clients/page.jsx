@@ -18,6 +18,9 @@ const FILTERS = [["all", "All"], ["overdue", "Overdue"], ["due", "Renews soon"],
 export default function ClientsPage() {
   const user = useOwner();
   const api = useAdminApi("/api/admin/clients");
+  const plansApi = useAdminApi("/api/admin/plans");
+  const [plans, setPlans] = useState([]);
+  useEffect(() => { if (user) plansApi("GET").then((r) => r.ok && setPlans(r.plans)); }, [user, plansApi]);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState(null);
@@ -71,7 +74,7 @@ export default function ClientsPage() {
             <Stat icon={Wallet} label="Received so far" value={rupees(received)} />
             <Stat icon={AlertTriangle} label="Overdue" value={count("overdue")} hint={`${count("due")} renew soon · ${count("paused")} paused`} tone={count("overdue") ? "red" : undefined} />
           </div>
-          {adding && <AddClient api={api} onDone={load} close={() => setAdding(false)} />}
+          {adding && <AddClient api={api} onDone={load} close={() => setAdding(false)} plans={plans} />}
           <div className="ad-toolbar">
             <label className="ad-search"><Search size={16} /><input type="search" placeholder="Search shop, area, email, phone or link" value={q} onChange={(e) => setQ(e.target.value)} /></label>
             <div className="ad-seg" role="group" aria-label="Filter">
@@ -81,7 +84,7 @@ export default function ClientsPage() {
           <Panel title={`${shown.length} client${shown.length === 1 ? "" : "s"}`} icon={Store}>
             <div style={{ margin: "-14px -16px" }}>
               {shown.length === 0 ? <Empty icon={Store} title="No clients here">Use “New client” to create a shop and send the owner their login.</Empty>
-                : shown.map((c) => <ClientCard key={c.id} c={c} api={api} reload={load} cashfree={data.cashfree} notify={setMsg} startPanel={c.id === payFor ? "pay" : ""} contact={process.env.NEXT_PUBLIC_COMPANY_PHONE || ""} />)}
+                : shown.map((c) => <ClientCard key={c.id} c={c} api={api} reload={load} cashfree={data.cashfree} notify={setMsg} startPanel={c.id === payFor ? "pay" : ""} contact={process.env.NEXT_PUBLIC_COMPANY_PHONE || ""} plans={plans} />)}
               {payFor && <div style={{ padding: 12 }}><button className="ad-btn" onClick={() => { setPayFor(""); window.history.replaceState(null, "", "/admin/clients"); }}>Show all clients</button></div>}
             </div>
           </Panel>

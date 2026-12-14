@@ -93,11 +93,21 @@ test("every business type's sample menu is valid", async () => {
 });
 
 test("price list helpers", async () => {
-  const { planTitle, planPrice, planKeyOf, monthlyValue } = await import("../lib/plans.js");
-  assert.equal(planTitle("chai", "yearly"), "Chai · Yearly");
-  assert.equal(planPrice("busy", "monthly"), 499);
-  assert.equal(planKeyOf("Founding shop · Monthly"), "founding");
-  assert.equal(planKeyOf("Monthly"), "");
+  const { planTitle, planPrice, planOf, monthlyValue, yearlySaving, cleanPlan, DEFAULT_PLANS } = await import("../lib/plans.js");
+  const busy = { key: "busy", name: "Busy shop", monthly_price: 499, yearly_price: 4990 };
+  assert.equal(planTitle(busy, "yearly"), "Busy shop · Yearly");
+  assert.equal(planPrice(busy, "monthly"), 499);
+  assert.equal(planPrice(DEFAULT_PLANS[0], "monthly"), null, "no price yet means 'price on request'");
+  assert.equal(planOf("Busy shop · Monthly", [{ name: "Busy" }, busy]).key, "busy", "longest matching name wins");
+  assert.equal(planOf("Monthly", [busy]), null);
   assert.equal(monthlyValue(4999, "yearly"), 417);
-  assert.equal(monthlyValue(299, "monthly"), 299);
+  assert.equal(yearlySaving(busy).text, "2 months free");
+  assert.equal(yearlySaving({ monthly_price: 100, yearly_price: 1300 }), null);
+  assert.equal(cleanPlan({ name: "x" }).error, "Give the plan a name");
+  assert.ok(cleanPlan({ name: "Chai", monthly_price: "abc" }).error);
+  const ok = cleanPlan({ name: "Chai Plus!", monthly_price: "", yearly_price: 2990, features: "UPI\n\n  Tokens  \n<b>x</b>" });
+  assert.equal(ok.plan.key, "chai-plus");
+  assert.equal(ok.plan.monthly_price, null);
+  assert.equal(ok.plan.yearly_price, 2990);
+  assert.deepEqual(ok.plan.features, ["UPI", "Tokens", "b x /b"]);
 });
