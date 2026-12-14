@@ -1,0 +1,22 @@
+{
+  "id": "004-no-queue",
+  "title": "No queue — order from your phone",
+  "scenes": [
+    { "type": "hook", "emoji": "🙋‍♂️", "main": "\"అన్నా… ఒక tea!\"\n\"అన్నా… నాది?\"", "sub": "Counter దగ్గర queue 😩",
+      "voice": "అన్నా ఒక tea! అన్నా నాది ఎక్కడ? Counter దగ్గర ఇదే గోల రోజూ." },
+    { "type": "list", "bg": "cream", "main": "Queue వల్ల ఏమవుతుంది?", "items": ["⏳ Customers wait చేసి వెళ్ళిపోతారు", "🗣️ Orders అరుపులతో తప్పు", "💸 Rush లో payment miss"],
+      "voice": "Queue చూసి customers వెళ్ళిపోతారు, orders తప్పు అవుతాయి, payment కూడా miss అవుతుంది." },
+    { "type": "brand", "main": "Queue అవసరం లేదు!", "sub": "Order from your phone",
+      "voice": "ఇప్పుడు queue అవసరం లేదు. Paytoken ఉంది!" },
+    { "type": "phone", "screen": "menu-te.png", "main": "QR scan → Menu", "sub": "Bench దగ్గరే కూర్చొని",
+      "voice": "Customer కూర్చున్న చోటే QR scan చేస్తే, menu phone లో open అవుతుంది." },
+    { "type": "phone", "screen": "options-te.png", "main": "తనకు నచ్చినట్టు", "sub": "Less sugar, extra ginger…",
+      "voice": "Less sugar, extra ginger, తనకు నచ్చినట్టు select చేసుకుంటాడు." },
+    { "type": "phone", "screen": "cart-te.png", "screen2": "token-te.png", "main": "UPI pay → Token", "sub": "Token రెడీ అయితే collect",
+      "voice": "UPI తో pay చేస్తే token వస్తుంది. Token రెడీ అయినప్పుడు వచ్చి తీసుకుంటాడు." },
+    { "type": "cta", "main": "No queue. No shouting.", "pill": "Only paid orders ✓", "sub": "మీ shop లో FREE demo",
+      "voice": "No queue, no shouting. మీ shop లో free demo కోసం ఇప్పుడే WhatsApp చేయండి!" }
+  ],
+  "caption": "Counter దగ్గర queue, అరుపులు, wrong orders? 😩\nPaytoken తో customer కూర్చున్న చోటే QR scan చేసి order + UPI pay → token వస్తుంది.\n\nNo queue. No shouting. Only paid orders ✓\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiLovers #Hyderabad #SmallBusiness #QRCode #UPI #TeluguReels #Telangana #NoQueue"
+}
