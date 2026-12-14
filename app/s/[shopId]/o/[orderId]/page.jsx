@@ -66,6 +66,13 @@ function TokenView({ orderId }) {
     wasReady.current = ready;
   }, [o]);
 
+  // Tab title shows the token and shop, and flips to "Ready" so it's visible even from another tab.
+  useEffect(() => {
+    if (!o?.shopName) return;
+    const ready = o.status === "paid" && o.ready;
+    document.title = o.token ? `${ready ? "✅ Ready · " : ""}Token #${o.token} · ${o.shopName} · by Paytoken` : `${o.shopName} · by Paytoken`;
+  }, [o]);
+
   if (error) return <p className="err">{t.notFound}</p>;
   if (!o) return <p className="muted">{t.loading}</p>;
 

@@ -137,7 +137,7 @@ export default function CustomerMenu({ params }) {
             <ByPaytoken onRed label={t.by} />
             <p style={{ margin: "4px 0 0", opacity: 0.85 }}>{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
           </div>
-          <div style={{ display: "grid", gap: 8, justifyItems: "end" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
             <LangToggle lang={lang} setLang={setLang} label={t.language} />
             <a href={shareUrl} target="_blank" rel="noreferrer" className="btn" style={{ minHeight: 36, fontSize: 14, background: "#25d366", color: "#08321a" }}>
               {t.share}
