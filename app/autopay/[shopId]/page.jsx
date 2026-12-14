@@ -61,7 +61,7 @@ function AutopayInner({ shopId }) {
                   <li>After that, {rupees(info.amount)} is paid automatically every {per}. No more reminders.</li>
                   <li>Cancel any time from your UPI app.</li>
                 </ul>
-                <button className="btn" style={{ width: "100%", minHeight: 54, fontSize: 18 }} disabled={busy} onClick={approve}>
+                <button className="btn btn-ok" style={{ width: "100%", minHeight: 54, fontSize: 18 }} disabled={busy} onClick={approve}>
                   {busy ? "Opening…" : "Approve AutoPay"}
                 </button>
               </>
