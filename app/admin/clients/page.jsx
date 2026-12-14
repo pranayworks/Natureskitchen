@@ -10,6 +10,7 @@ import { useOwner } from "@/components/owner/useOwner";
 import { rupees } from "@/lib/format";
 import { typeLabel } from "@/lib/businessTypes";
 import { downloadCsv } from "@/lib/csv";
+import { monthlyValue } from "@/lib/plans";
 
 const FILTERS = [["all", "All"], ["overdue", "Overdue"], ["due", "Renews soon"], ["idle", "Not using"], ["active", "Active"], ["paused", "Paused"], ["none", "No plan date"]];
 
@@ -44,7 +45,7 @@ export default function ClientsPage() {
     .filter((c) => filter === "all" || is(c, filter))
     .filter((c) => !payFor || c.id === payFor)
     .filter((c) => !q || `${c.name} ${c.area} ${c.owner_email} ${c.owner_phone} ${c.slug}`.toLowerCase().includes(q.toLowerCase()));
-  const monthly = clients.filter((c) => ["active", "due"].includes(clientState(c))).reduce((n, c) => n + (c.plan_amount || 0), 0);
+  const monthly = clients.filter((c) => ["active", "due"].includes(clientState(c))).reduce((n, c) => n + monthlyValue(c.plan_amount, c.billing_cycle), 0);
   const received = clients.reduce((n, c) => n + c.total_paid, 0);
 
   const exportCsv = () => downloadCsv(`paytoken-clients-${data.today}.csv`, [
@@ -66,7 +67,7 @@ export default function ClientsPage() {
         <>
           <div className="ad-stats">
             <Stat icon={Store} label="Shops" value={clients.length} hint={`${count("active") + count("due")} active`} tone="green" />
-            <Stat icon={IndianRupee} label="Monthly plan value" value={rupees(monthly)} hint="Active shops" />
+            <Stat icon={IndianRupee} label="Monthly income" value={rupees(monthly)} hint="Active shops (yearly plans ÷ 12)" />
             <Stat icon={Wallet} label="Received so far" value={rupees(received)} />
             <Stat icon={AlertTriangle} label="Overdue" value={count("overdue")} hint={`${count("due")} renew soon · ${count("paused")} paused`} tone={count("overdue") ? "red" : undefined} />
           </div>

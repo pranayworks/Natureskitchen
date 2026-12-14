@@ -5,8 +5,10 @@ import { BUSINESS_TYPES, TYPE_KEYS } from "@/lib/businessTypes";
 import { slugify } from "@/lib/slug";
 import { Panel } from "./ui";
 import { welcomeMessage, waTo } from "./welcome";
+import PlanPicker from "./PlanPicker";
+import { planTitle, planPrice } from "@/lib/plans";
 
-const empty = { shopName: "", area: "", businessType: "tea", ownerEmail: "", ownerPhone: "", planName: "Monthly", planAmount: "", paidUntil: "", slug: "", note: "", starterMenu: true };
+const empty = { shopName: "", area: "", businessType: "tea", ownerEmail: "", ownerPhone: "", planName: planTitle("chai", "monthly"), planAmount: String(planPrice("chai", "monthly")), billingCycle: "monthly", paidUntil: "", slug: "", note: "", starterMenu: true };
 
 // Create a shop for a paying client and get their welcome link to send on WhatsApp.
 export default function AddClient({ api, onDone, close }) {
@@ -56,8 +58,7 @@ export default function AddClient({ api, onDone, close }) {
         <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} placeholder={slugify(f.shopName) || "ravi-tea"} /></label>
         <label>Owner&apos;s email (their login)<input type="email" required value={f.ownerEmail} onChange={set("ownerEmail")} /></label>
         <label>Owner&apos;s WhatsApp<input type="tel" inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="9876543210" /></label>
-        <label>Plan<input maxLength={60} value={f.planName} onChange={set("planName")} placeholder="Monthly" /></label>
-        <label>Plan price (₹)<input inputMode="numeric" value={f.planAmount} onChange={(e) => setF({ ...f, planAmount: e.target.value.replace(/\D/g, "") })} placeholder="499" /></label>
+        <PlanPicker value={f} onChange={(v) => setF({ ...f, ...v })} />
         <label>Paid until<input type="date" value={f.paidUntil} onChange={set("paidUntil")} /></label>
         <label className="full check"><input type="checkbox" checked={f.starterMenu} onChange={set("starterMenu")} /> Start with a sample {BUSINESS_TYPES[f.businessType].label.toLowerCase()} menu</label>
         <label className="full">Private note<textarea rows={2} maxLength={500} value={f.note} onChange={set("note")} /></label>

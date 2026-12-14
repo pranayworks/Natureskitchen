@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { indiaToday, planState } from "@/lib/dates";
 import { renewalsDue, idleDays } from "@/lib/renewal";
+import { monthlyValue } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function GET(req) {
   const safe = async (q) => { try { const { data } = await q; return data || []; } catch { return []; } };
 
   const [shops, leads, prospects, visits, marketing, settings, payments, usage] = await Promise.all([
-    safe(selectCompat((c) => db.from("shops").select(c).limit(5000), "id, name, area, owner_phone, plan_name, suspended, paid_until, plan_amount, payment_mode, created_at, renewal_reminded_for", ["renewal_reminded_for"])),
+    safe(selectCompat((c) => db.from("shops").select(c).limit(5000), "id, name, area, owner_phone, plan_name, suspended, paid_until, plan_amount, payment_mode, created_at, renewal_reminded_for, billing_cycle", ["renewal_reminded_for", "billing_cycle"])),
     safe(db.from("leads").select("id, name, shop_name, area, phone, status, created_at, source").order("created_at", { ascending: false }).limit(2000)),
     safe(db.from("prospects").select("id, shop_name, owner_name, phone, area, status, next_follow_up, last_visited_on, expected_value").limit(5000)),
     safe(db.from("prospect_visits").select("visited_on").gte("visited_on", monday).limit(5000)),
@@ -54,7 +55,7 @@ export async function GET(req) {
       overdue: states.filter((s) => s === "overdue").length,
       paused: states.filter((s) => s === "paused").length,
       dueSoon: states.filter((s) => s === "due").length,
-      planValue: active.reduce((n, s) => n + (s.plan_amount || 0), 0),
+      planValue: active.reduce((n, s) => n + monthlyValue(s.plan_amount, s.billing_cycle), 0),
       receivedThisMonth: payments.reduce((n, p) => n + p.amount, 0),
       target: Number(set.clients_target || 0),
       renewals: renewalsDue(shops, today).slice(0, 10),

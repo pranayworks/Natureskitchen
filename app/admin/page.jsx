@@ -35,7 +35,7 @@ export default function Overview() {
         <>
           <div className="ad-stats">
             <Stat icon={Store} label="Active clients" value={d.clients.active} hint={d.clients.target ? `Goal: ${d.clients.target} · ${d.clients.total} shops in total` : `${d.clients.total} shops in total`} tone="green" />
-            <Stat icon={IndianRupee} label="Monthly plan value" value={rupees(d.clients.planValue)} hint={`${rupees(d.clients.receivedThisMonth)} received · ${rupees(d.clients.renewThisMonth || 0)} more due this month`} />
+            <Stat icon={IndianRupee} label="Monthly income" value={rupees(d.clients.planValue)} hint={`${rupees(d.clients.receivedThisMonth)} received · ${rupees(d.clients.renewThisMonth || 0)} more due this month`} />
             <Stat icon={AlertTriangle} label="Overdue clients" value={d.clients.overdue} hint={`${d.clients.dueSoon} renew within 5 days · ${d.clients.paused} paused`} tone={d.clients.overdue ? "red" : undefined} />
             <Stat icon={Inbox} label="New demo requests" value={d.leads.newCount} hint={`${d.leads.thisMonth} this month`} tone="blue" />
           </div>

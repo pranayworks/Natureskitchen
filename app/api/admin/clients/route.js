@@ -19,8 +19,8 @@ const isPhone = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d).getTime());
 const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
-const NEW_SHOP_COLS = ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by"];
-const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by";
+const NEW_SHOP_COLS = ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle"];
+const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle";
 
 async function uniqueSlug(db, base) {
   let s = validSlug(base) ? base : slugify(`${base}-shop`);
@@ -68,7 +68,7 @@ export async function GET(req) {
   const { data: shops, error } = await selectCompat((c) => db.from("shops").select(c).order("created_at", { ascending: false }).limit(1000), COLS, NEW_SHOP_COLS);
   if (error) return fail("Could not load clients", 500);
   const { data: pays } = await selectCompat((c) => db.from("client_payments").select(c).order("paid_on", { ascending: false }).limit(5000),
-    "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to", ["invoice_seq", "period_from", "period_to"]);
+    "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to, kind", ["invoice_seq", "period_from", "period_to", "kind"]);
   const emails = await ownerEmails(db);
   const usage = Object.fromEntries((await usageReq).map((u) => [u.shop_id, u]));
   const byShop = {};
@@ -118,6 +118,7 @@ export async function POST(req) {
       if (b.planName !== undefined) patch.plan_name = cleanText(b.planName, 60);
       if (b.planAmount !== undefined) { const n = Number(b.planAmount); if (!Number.isInteger(n) || n < 0 || n > 10000000) return fail("Invalid plan amount"); patch.plan_amount = n; }
       if (b.paidUntil !== undefined) { if (b.paidUntil && !isDate(b.paidUntil)) return fail("Invalid date"); patch.paid_until = b.paidUntil || null; }
+      if (b.billingCycle !== undefined) { if (!["monthly", "yearly"].includes(b.billingCycle)) return fail("Invalid billing cycle"); patch.billing_cycle = b.billingCycle; }
       if (b.ownerPhone !== undefined) { if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Invalid phone"); patch.owner_phone = b.ownerPhone || ""; }
       if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
       if (b.businessType !== undefined) { if (!TYPE_KEYS.includes(b.businessType)) return fail("Invalid type"); patch.business_type = b.businessType; }
@@ -134,7 +135,7 @@ export async function POST(req) {
       if (!Object.keys(patch).length) return fail("Nothing to change");
       const changed = Object.keys(patch).filter((k) => String(patch[k] ?? "") !== String(shop[k] ?? ""));
       if (!changed.length) return NextResponse.json({ ok: true });
-      const LABEL = { plan_name: "plan", plan_amount: "plan price", paid_until: "paid until", owner_phone: "phone", admin_note: "note", business_type: "shop type", slug: "short link", payment_mode: "payments", split_percent: "shop's share" };
+      const LABEL = { billing_cycle: "billing", plan_name: "plan", plan_amount: "plan price", paid_until: "paid until", owner_phone: "phone", admin_note: "note", business_type: "shop type", slug: "short link", payment_mode: "payments", split_percent: "shop's share" };
       const details = changed.map((k) => (k === "admin_note" ? "note" : `${LABEL[k]}: ${shop[k] ?? "—"} → ${patch[k] ?? "—"}`)).join("; ");
       return update(patch, {}, patch.payment_mode && patch.payment_mode !== shop.payment_mode ? "Changed payments mode" : "Edited", details);
     }
@@ -143,7 +144,8 @@ export async function POST(req) {
       const amount = Number(b.amount);
       if (!Number.isInteger(amount) || amount <= 0 || amount > 10000000) return fail("Enter the amount received");
       const paidOn = b.paidOn && isDate(b.paidOn) ? b.paidOn : indiaToday();
-      const months = Number(b.months || 0);
+      const kind = ["plan", "setup", "other"].includes(b.kind) ? b.kind : "plan";
+      const months = kind === "setup" ? 0 : Number(b.months || 0); // a setup fee never changes the plan date
       if (!Number.isInteger(months) || months < 0 || months > 36) return fail("Invalid months");
       // Extend from the current end date, or from today if the plan already ran out.
       const today = indiaToday();
@@ -151,9 +153,9 @@ export async function POST(req) {
       const to = months ? addMonths(from, months) : null;
       const method = cleanText(b.method || "UPI", 30) || "UPI";
       const { data: pay, error } = await writeCompat((row) => db.from("client_payments").insert(row).select("id").single(),
-        { shop_id: shop.id, amount, paid_on: paidOn, method, note: cleanText(b.note, 200), period_from: to ? from : null, period_to: to }, ["period_from", "period_to"]);
+        { shop_id: shop.id, amount, paid_on: paidOn, method, note: cleanText(b.note, 200), period_from: to ? from : null, period_to: to, kind }, ["period_from", "period_to", "kind"]);
       if (error) return fail("Could not save the payment", 500);
-      const what = `₹${amount.toLocaleString("en-IN")} by ${method}${to ? `, plan extended to ${niceDate(to)}` : ""}`;
+      const what = `${kind === "setup" ? "Setup fee " : kind === "other" ? "Other " : ""}₹${amount.toLocaleString("en-IN")} by ${method}${to ? `, plan extended to ${niceDate(to)}` : ""}`;
       if (!months) { await log("Recorded payment", what); return NextResponse.json({ ok: true, paymentId: pay?.id }); }
       return update({ paid_until: to, suspended: false }, { paidUntil: to, paymentId: pay?.id }, "Recorded payment", what);
     }
@@ -206,11 +208,12 @@ async function createClient(db, b) {
   try { owner = await ownerAccount(db, email); } catch (e) { return fail(e.message, 500); }
   const slug = await uniqueSlug(db, b.slug && validSlug(b.slug) ? b.slug : slugify(name));
 
-  const { data: shop, error } = await db.from("shops").insert({
+  const { data: shop, error } = await writeCompat((row) => db.from("shops").insert(row).select("id, slug").single(), {
     owner_id: owner.id, name, area: cleanText(b.area, 100), business_type: type, slug,
     plan_name: cleanText(b.planName, 60), plan_amount: planAmount, paid_until: b.paidUntil || null,
     owner_phone: b.ownerPhone || "", admin_note: cleanText(b.note, 500),
-  }).select("id, slug").single();
+    ...(b.billingCycle === "yearly" ? { billing_cycle: "yearly" } : {}),
+  }, ["billing_cycle"]);
   if (error) return fail("Could not create the shop", 500);
 
   if (b.starterMenu !== false && BUSINESS_TYPES[type].menu.length) {

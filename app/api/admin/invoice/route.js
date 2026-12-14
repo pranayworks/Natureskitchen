@@ -15,7 +15,7 @@ export async function GET(req) {
   if (!isUuid(id)) return NextResponse.json({ error: "Invalid payment" }, { status: 400 });
   const db = supabaseAdmin();
   const { data: payment } = await selectCompat((c) => db.from("client_payments").select(c).eq("id", id).maybeSingle(),
-    "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to", ["invoice_seq", "period_from", "period_to"]);
+    "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to, kind", ["invoice_seq", "period_from", "period_to", "kind"]);
   if (payment && payment.invoice_seq == null) return NextResponse.json({ error: "Run the latest database update in Supabase (paytoken-update-all-pending.sql) to make invoices." }, { status: 400 });
   if (!payment) return NextResponse.json({ error: "Payment not found" }, { status: 404 });
   const { data: shop } = await db.from("shops").select("id, name, area, owner_id, owner_phone, plan_name").eq("id", payment.shop_id).maybeSingle();

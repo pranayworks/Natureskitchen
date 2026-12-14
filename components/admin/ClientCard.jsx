@@ -10,6 +10,8 @@ import { welcomeMessage, waTo } from "./welcome";
 import { getInvoice } from "./invoice";
 import { useAdminApi } from "./useAdminApi";
 import { daysLeft, renewalMessage, checkInMessage, idleDays, invoiceNo, whenText } from "@/lib/renewal";
+import { SETUP_FEE, PAYMENT_KINDS, planKeyOf, planPrice } from "@/lib/plans";
+import PlanPicker from "./PlanPicker";
 
 const fmtDate = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 export const STATE = {
@@ -102,10 +104,10 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
       </div>
 
       <dl className="ad-facts">
-        <div><dt>Plan</dt><dd>{c.plan_name || "—"}{c.plan_amount ? ` · ${rupees(c.plan_amount)}` : ""}</dd></div>
+        <div><dt>Plan</dt><dd>{c.plan_name || "—"}{c.plan_amount ? ` · ${rupees(c.plan_amount)}/${c.billing_cycle === "yearly" ? "year" : "month"}` : ""}</dd></div>
         <div><dt>Paid until</dt><dd>{fmtDate(c.paid_until)}</dd></div>
         <div><dt>Received so far</dt><dd>{rupees(c.total_paid)}</dd></div>
-        <div><dt>Customer money goes to</dt><dd>{c.cf_vendor_id ? `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}%` : "Paytoken account"}</dd></div>
+        <div><dt>Customer money goes to</dt><dd>{c.cf_vendor_id ? `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}%` : "Bank account not added yet"}</dd></div>
         <div><dt>Short link</dt><dd><a href={menuUrl} target="_blank" rel="noreferrer">{menuUrl.replace(/^https?:\/\//, "")}</a></dd></div>
       </dl>
       <Usage u={c.usage} />
@@ -139,7 +141,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
         <div className="ad-sub-panel" style={{ padding: 0 }}>
           <table className="ad-table"><thead><tr><th>Invoice</th><th>Date</th><th>Method</th><th>Note</th><th className="num">Amount</th><th></th></tr></thead>
             <tbody>{c.payments.map((p) => (
-              <tr key={p.id}><td>{p.invoice_seq ? invoiceNo(p) : "—"}</td><td>{fmtDate(p.paid_on)}</td><td>{p.method}</td><td className="ad-muted">{p.note || "—"}</td><td className="num">{rupees(p.amount)}</td>
+              <tr key={p.id}><td>{p.invoice_seq ? invoiceNo(p) : "—"}</td><td>{fmtDate(p.paid_on)}</td><td>{PAYMENT_KINDS[p.kind] || "Plan"} · {p.method}</td><td className="ad-muted">{p.note || "—"}</td><td className="num">{rupees(p.amount)}</td>
                 <td><span className="ad-actions" style={{ flexWrap: "nowrap" }}>
                   <button className="ad-btn small" onClick={() => invoice(p, false)} aria-label={`Download invoice for ${fmtDate(p.paid_on)}`}><FileText size={14} /> PDF</button>
                   <button className="ad-btn small whatsapp" onClick={() => invoice(p, true)} aria-label={`Share invoice for ${fmtDate(p.paid_on)}`}><Share2 size={14} /> Share</button>
@@ -152,17 +154,35 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
 }
 
 function PaymentPanel({ c, act, busy, close, invoice }) {
-  const [f, setF] = useState({ amount: c.plan_amount ? String(c.plan_amount) : "", months: "1", method: "UPI", paidOn: indiaToday(), note: "" });
+  const yearly = c.billing_cycle === "yearly";
+  const key = planKeyOf(c.plan_name);
+  const [f, setF] = useState({ amount: c.plan_amount ? String(c.plan_amount) : "", months: yearly ? "12" : "1", method: "UPI", paidOn: indiaToday(), note: "", kind: "plan" });
+  // One-tap choices: this shop's own plan first, then the other cycle and the setup fee.
+  const presets = [
+    { label: `${yearly ? "Yearly" : "Monthly"} plan · ${rupees(c.plan_amount || 0)}`, amount: c.plan_amount, months: yearly ? 12 : 1, kind: "plan", show: c.plan_amount > 0 },
+    { label: `${yearly ? "Monthly" : "Yearly"} · ${rupees(planPrice(key, yearly ? "monthly" : "yearly"))}`, amount: planPrice(key, yearly ? "monthly" : "yearly"), months: yearly ? 1 : 12, kind: "plan", show: !!key },
+    { label: `Setup fee · ${rupees(SETUP_FEE)}`, amount: SETUP_FEE, months: 0, kind: "setup", show: !c.payments.some((p) => p.kind === "setup") },
+  ].filter((p) => p.show);
+  const choose = (p) => setF({ ...f, amount: String(p.amount), months: String(p.months), kind: p.kind });
   const submit = async (e) => {
     e.preventDefault();
-    const r = await act({ action: "payment", amount: Number(f.amount), months: Number(f.months), method: f.method, paidOn: f.paidOn, note: f.note },
+    const r = await act({ action: "payment", amount: Number(f.amount), months: Number(f.months), method: f.method, paidOn: f.paidOn, note: f.note, kind: f.kind },
       (res) => (res.paidUntil ? `Payment saved. ${c.name} is now paid until ${fmtDate(res.paidUntil)}. Invoice is downloading.` : "Payment saved. Invoice is downloading."));
     if (r) { close(); if (r.paymentId) invoice({ id: r.paymentId }, true); }
   };
   return (
     <form onSubmit={submit} className="ad-form ad-sub-panel">
+      {presets.length > 0 && (
+        <div className="full ad-presets" role="group" aria-label="Quick choices">
+          {presets.map((p) => (
+            <button type="button" key={p.label} aria-pressed={f.amount === String(p.amount) && f.kind === p.kind && f.months === String(p.months)} onClick={() => choose(p)}>{p.label}</button>
+          ))}
+        </div>
+      )}
+      <label>For<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, months: e.target.value === "setup" ? "0" : f.months })}>
+        {Object.entries(PAYMENT_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <label>Amount received (₹)<input required inputMode="numeric" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/\D/g, "") })} /></label>
-      <label>Extend the plan by<select value={f.months} onChange={(e) => setF({ ...f, months: e.target.value })}>
+      <label>Extend the plan by<select value={f.months} disabled={f.kind === "setup"} onChange={(e) => setF({ ...f, months: e.target.value })}>
         {[["0", "Don't change the date"], ["1", "1 month"], ["3", "3 months"], ["6", "6 months"], ["12", "12 months"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label>Paid by<select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>{["UPI", "Cash", "Bank transfer", "Other"].map((m) => <option key={m}>{m}</option>)}</select></label>
       <label>Date<input type="date" value={f.paidOn} onChange={(e) => setF({ ...f, paidOn: e.target.value })} /></label>
@@ -174,7 +194,7 @@ function PaymentPanel({ c, act, busy, close, invoice }) {
 
 function EditPanel({ c, act, busy, close }) {
   const [f, setF] = useState({
-    planName: c.plan_name, planAmount: String(c.plan_amount || ""), paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, note: c.admin_note,
+    planName: c.plan_name, planAmount: String(c.plan_amount || ""), billingCycle: c.billing_cycle === "yearly" ? "yearly" : "monthly", paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, note: c.admin_note,
     businessType: c.business_type, slug: c.slug || "", paymentMode: c.payment_mode === "cashfree" ? "cashfree" : "test", splitPercent: String(Number(c.split_percent)),
   });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -186,8 +206,7 @@ function EditPanel({ c, act, busy, close }) {
   };
   return (
     <form onSubmit={submit} className="ad-form ad-sub-panel">
-      <label>Plan<input maxLength={60} value={f.planName} onChange={set("planName")} /></label>
-      <label>Plan price (₹)<input inputMode="numeric" value={f.planAmount} onChange={(e) => setF({ ...f, planAmount: e.target.value.replace(/\D/g, "") })} /></label>
+      <PlanPicker value={f} onChange={(v) => setF({ ...f, ...v })} />
       <label>Paid until<input type="date" value={f.paidUntil} onChange={set("paidUntil")} /></label>
       <label>Owner&apos;s WhatsApp<input inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
       <label>Type of shop<select value={f.businessType} onChange={set("businessType")}>{TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].label}</option>)}</select></label>

@@ -91,3 +91,13 @@ test("every business type's sample menu is valid", async () => {
   }
   assert.ok(BUSINESS_TYPES.bakery.menu.length > 5 && BUSINESS_TYPES.tiffin.menu.length > 5 && BUSINESS_TYPES.juice.menu.length > 5);
 });
+
+test("price list helpers", async () => {
+  const { planTitle, planPrice, planKeyOf, monthlyValue } = await import("../lib/plans.js");
+  assert.equal(planTitle("chai", "yearly"), "Chai · Yearly");
+  assert.equal(planPrice("busy", "monthly"), 499);
+  assert.equal(planKeyOf("Founding shop · Monthly"), "founding");
+  assert.equal(planKeyOf("Monthly"), "");
+  assert.equal(monthlyValue(4999, "yearly"), 417);
+  assert.equal(monthlyValue(299, "monthly"), 299);
+});

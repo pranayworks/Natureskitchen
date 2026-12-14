@@ -423,3 +423,24 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .kot-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
 .kot-actions > button { flex: 1 1 auto; white-space: nowrap; }
 .kot-actions > .kot-main { flex: 1 1 100%; min-height: 52px; font-size: 17px; font-weight: 800; }
+
+/* Team console: quick payment choices */
+.ad-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.ad-presets button { min-height: 36px; border: 1px solid var(--ad-line); background: var(--ad-card); color: var(--ad-ink); border-radius: 999px; padding: 0 14px; font-size: 14px; font-weight: 600; }
+.ad-presets button[aria-pressed="true"] { background: #ecfdf5; border-color: #34d399; color: var(--ad-green); }
+.ad-total td { background: #f9fafb; border-top: 2px solid var(--ad-line); }
+.ad-pay-table td { vertical-align: top; }
+
+/* Payments page: cards on phones, table on bigger screens */
+.ad-pay-cards { list-style: none; margin: -14px -16px; padding: 0; display: none; }
+.ad-pay-cards li { padding: 14px 16px; border-bottom: 1px solid var(--ad-line); display: grid; gap: 6px; }
+.ad-pay-cards li:last-child { border-bottom: 0; }
+.ad-pay-line { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--ad-mute); }
+.ad-pay-line strong, .ad-pay-line span:last-child { color: var(--ad-ink); text-align: right; }
+@media (max-width: 760px) {
+  .ad-pay-cards { display: block; }
+  .ad-pay-wide { display: none; }
+  .ad-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+  .ad-stat-value { font-size: 22px; }
+  .ad-stat-hint { font-size: 12px; }
+}

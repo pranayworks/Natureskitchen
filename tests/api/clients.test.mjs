@@ -178,3 +178,22 @@ test("a shop can't go live with real payments until its own bank account is ACTI
   assert.equal(r.status, 200);
   assert.equal(db.shops[0].payment_mode, "cashfree");
 });
+
+test("plans: yearly billing is saved, a setup fee never moves the plan date, and payments remember what they were for", async () => {
+  await newClient({ planName: "Busy shop · Yearly", planAmount: 4999, billingCycle: "yearly", paidUntil: "2027-01-10" });
+  const shop = db.shops[0];
+  assert.equal(shop.billing_cycle, "yearly");
+  let r = await call("POST", { action: "payment", shopId: shop.id, amount: 999, months: 12, kind: "setup" });
+  assert.equal(r.status, 200);
+  assert.equal(shop.paid_until, "2027-01-10", "setup fee doesn't extend the plan");
+  assert.equal(db.client_payments.at(-1).kind, "setup");
+  assert.equal(db.client_payments.at(-1).period_to, null);
+  r = await call("POST", { action: "payment", shopId: shop.id, amount: 4999, months: 12, kind: "plan" });
+  assert.equal(shop.paid_until, "2028-01-10");
+  assert.equal(db.client_payments.at(-1).kind, "plan");
+  assert.equal((await call("POST", { action: "update", shopId: shop.id, billingCycle: "weekly" })).status, 400);
+  assert.equal((await call("POST", { action: "update", shopId: shop.id, billingCycle: "monthly", planAmount: 499 })).status, 200);
+  assert.equal(shop.billing_cycle, "monthly");
+  const list = await call("GET");
+  assert.deepEqual(list.json.clients[0].payments.map((p) => p.kind).sort(), ["plan", "setup"]);
+});
