@@ -1,0 +1,48 @@
+{
+  "id": "009-sales-report",
+  "title": "Curiosity: do you know your best-selling item and busiest hour?",
+  "scenes": [
+    {
+      "type": "hook",
+      "emoji": "📊",
+      "main": "ఏది ఎక్కువ\nఅమ్ముడవుతుంది?",
+      "sub": "మీ shop లో… exact గా తెలుసా?",
+      "voice": "అన్నా, మీ shop లో ఏది ఎక్కువ అమ్ముడవుతుందో exact గా తెలుసా? Guess కాదు!"
+    },
+    {
+      "type": "phone",
+      "screen": "report-phone.png",
+      "main": "ఈ రోజు ఎంత వచ్చింది?",
+      "sub": "Orders · Money · Cash vs UPI",
+      "voice": "Paytoken report లో ఈ రోజు orders, money, cash, UPI అన్నీ కనిపిస్తాయి."
+    },
+    {
+      "type": "phone",
+      "screen": "insights-phone.png",
+      "main": "Top item, busy hour",
+      "sub": "What sold · Busiest hours",
+      "sfx": "ding",
+      "voice": "ఏ item ఎక్కువ అమ్ముడైంది, ఏ time లో rush ఉంటుంది, అన్నీ తెలుస్తాయి."
+    },
+    {
+      "type": "list",
+      "bg": "cream",
+      "main": "దీంతో ఏం చేయొచ్చు?",
+      "items": [
+        "🥛 Stock ముందే ready",
+        "👨‍🍳 Rush కి helper",
+        "💰 Loss items తగ్గించండి"
+      ],
+      "voice": "Stock ముందే ready చేయండి, rush కి helper పెట్టండి."
+    },
+    {
+      "type": "cta",
+      "main": "Business పెంచాలనుకునే\nఅన్న కి send చేయండి 👇",
+      "pill": "FREE demo",
+      "sub": "Hyderabad shops కోసం",
+      "voice": "Business పెంచాలనుకునే shop అన్న కి ఈ video send చేయండి!"
+    }
+  ],
+  "caption": "మీ shop లో ఏది ఎక్కువ అమ్ముడవుతుంది? Rush ఏ time లో? 📊\nPaytoken report లో: orders, money, cash vs UPI, top items, busiest hours.\n\nమీ shop లో best seller ఏది? Comment చేయండి 👇\nBusiness పెంచాలనుకునే అన్న కి share చేయండి 🙏\nFree demo: WhatsApp 80749 35169",
+  "hashtags": "#Paytoken #SmallBusiness #TeaStall #Hyderabad #ShopOwner #BusinessTips #ChaiShop #TeluguReels #Telangana #SalesReport"
+}

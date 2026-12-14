@@ -182,6 +182,18 @@ const browser = await chromium.launch({ executablePath: chromePath, args: ["--no
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
 await page.goto(pathToFileURL(path.join(work, "reel.html")).href);
 await page.evaluate(() => document.fonts.ready);
+// Big text never runs off the screen: shrink each headline until no word is cut and it fits 3 lines.
+await page.evaluate(() => {
+  document.querySelectorAll(".scene").forEach((sc) => { sc.style.opacity = 1; });
+  document.querySelectorAll(".big, .hookbig, .mid").forEach((e) => {
+    let size = parseFloat(getComputedStyle(e).fontSize);
+    const max = 920, lines = e.classList.contains("mid") ? 4 : 3;
+    const tooBig = () => e.scrollWidth > max + 2 || e.getBoundingClientRect().width > max + 2 || e.getBoundingClientRect().height > size * 1.3 * lines;
+    e.style.maxWidth = max + "px";
+    while (tooBig() && size > 48) { size -= 4; e.style.fontSize = size + "px"; }
+  });
+  document.querySelectorAll(".scene").forEach((sc) => { sc.style.opacity = 0; });
+});
 await page.waitForTimeout(500);
 if (process.env.PREVIEW) { // PREVIEW=1: save one still per scene (middle of each), no video
   for (const [i, s] of timeline.entries()) {

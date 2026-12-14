@@ -1,0 +1,18 @@
+{
+  "id": "021-paid-proof",
+  "title": "Doubt hook: fake 'I already paid' screenshots",
+  "scenes": [
+    { "type": "hook", "emoji": "🤔", "main": "\"Pay చేశా అన్నా!\"\nనిజమా?", "sub": "Screenshot చూపిస్తారు… money రాదు",
+      "voice": "Pay చేశా అన్నా! అంటాడు, screenshot చూపిస్తాడు. కానీ money రాలేదు. తెలుసా ఈ trick?" },
+    { "type": "list", "bg": "cream", "main": "Rush లో check చేయడం కష్టం", "items": ["📱 Old screenshot", "⏳ Pending payment", "🗣️ \"Pay చేశా అన్నా!\""],
+      "voice": "Rush లో old screenshot, pending payment, ఏది check చేస్తారు?" },
+    { "type": "phone", "screen": "token-te.png", "main": "Payment confirm అయితేనే Token", "sub": "Screenshot అవసరం లేదు", "sfx": "ding",
+      "voice": "Paytoken లో payment confirm అయితేనే token number వస్తుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Counter screen లో\n\"Paid\" కనిపిస్తుంది ✓", "sub": "No arguments",
+      "voice": "Counter screen లో paid అని కనిపిస్తుంది. Arguments లేవు." },
+    { "type": "cta", "main": "Screenshot తో మోసపోయిన\nshop అన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Screenshot తో మోసపోయిన shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "\"Pay చేశా అన్నా!\" అని screenshot చూపిస్తారు… కానీ money రాదు 🤔\nPaytoken లో payment confirm అయితేనే token వస్తుంది. Counter screen లో Paid ✓ కనిపిస్తుంది.\n\nమీకు ఇలా ఎప్పుడైనా జరిగిందా? Comment చేయండి 👇\nShop అన్న కి share చేయండి 🙏\nFree demo: WhatsApp 80749 35169",
+  "hashtags": "#Paytoken #UPI #TeaStall #ChaiShop #Hyderabad #SmallBusiness #ShopOwner #TeluguReels #Telangana #PaymentScam"
+}

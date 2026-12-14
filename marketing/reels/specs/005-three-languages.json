@@ -1,0 +1,18 @@
+{
+  "id": "005-three-languages",
+  "title": "Every customer understands: Telugu, English, Hindi menu",
+  "scenes": [
+    { "type": "hook", "emoji": "🗣️", "main": "Customer కి\nTelugu రాదా?", "sub": "Hindi? English? No problem!",
+      "voice": "Customer కి Telugu రాదా? Hindi మాత్రమే వచ్చా? No problem!" },
+    { "type": "phone", "screen": "menu-en.jpg", "screen2": "menu-te.png", "main": "ఒక్క tap తో language మారుతుంది", "sub": "English · తెలుగు · हिंदी",
+      "voice": "Paytoken menu ఒక్క tap తో English, Telugu, Hindi లో మారుతుంది." },
+    { "type": "list", "bg": "cream", "main": "అందరికీ అర్థమవుతుంది", "items": ["👷 Workers", "🎓 Students", "🧳 Office crowd"],
+      "voice": "Workers, students, office crowd, అందరికీ అర్థమవుతుంది." },
+    { "type": "phone", "screen": "token-te.png", "main": "Order తప్పు అవ్వదు", "sub": "Pay → Token ✓", "sfx": "ding",
+      "voice": "Order తప్పు అవ్వదు. Pay చేస్తే token!" },
+    { "type": "cta", "main": "Hyderabad లో shop ఉన్న\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Menu in 3 languages",
+      "voice": "మీకు తెలిసిన shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Customer కి Telugu రాదా? Hindi మాత్రమే వచ్చా? 🗣️\nPaytoken menu ఒక్క tap తో English · తెలుగు · हिंदी. Order తప్పు అవ్వదు.\n\nమీ shop కి ఏ language customers ఎక్కువ? Comment చేయండి 👇\nShop అన్న కి share చేయండి 🙏\nFree demo: WhatsApp 80749 35169",
+  "hashtags": "#Paytoken #Hyderabad #TeaStall #ChaiShop #SmallBusiness #Telugu #Hindi #TeluguReels #Telangana #ShopOwner"
+}

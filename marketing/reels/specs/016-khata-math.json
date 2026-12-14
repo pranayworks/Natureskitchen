@@ -1,0 +1,18 @@
+{
+  "id": "016-khata-math",
+  "title": "Shock number: ₹36,500 a year lost to khata",
+  "scenes": [
+    { "type": "hook", "emoji": "😱", "main": "₹36,500\nపోతోంది!", "sub": "మీ tea shop లో, ప్రతి సంవత్సరం",
+      "voice": "అన్నా, మీ shop లో సంవత్సరానికి ముప్పై ఆరు వేల రూపాయలు పోతున్నాయి! ఎలాగో తెలుసా?" },
+    { "type": "stat", "top": "రోజుకు ₹100 khata అయితే", "value": 36500, "bottom": "సంవత్సరానికి loss", "note": "\"రేపు ఇస్తా అన్నా…\" 🙃",
+      "voice": "రోజుకు వంద రూపాయలు khata. రేపు ఇస్తా అన్నా అంటారు, ఇవ్వరు." },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "Phone లో order + pay", "sub": "అప్పుడే token",
+      "voice": "Paytoken తో customer phone లోనే order చేసి ముందే pay చేస్తాడు." },
+    { "type": "phone", "screen": "token-te.png", "main": "No payment, no token", "sub": "Khata zero ✓", "sfx": "ding",
+      "voice": "Pay చేయకపోతే token రాదు. Khata zero!" },
+    { "type": "cta", "main": "Khata తో బాధపడే\nshop అన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Khata తో బాధపడే shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "రోజుకు ₹100 khata = సంవత్సరానికి ₹36,500 loss 😱\nPaytoken తో: phone లో order → ముందే pay → token. No payment, no token.\n\nమీ shop లో రోజుకు ఎంత khata అవుతుంది? Comment చేయండి 👇\nKhata తో బాధపడే shop అన్న కి share చేయండి 🙏\nFree demo: WhatsApp 80749 35169",
+  "hashtags": "#Paytoken #Khata #TeaStall #ChaiShop #Hyderabad #SmallBusiness #UPI #TeluguReels #Telangana #ShopOwner"
+}

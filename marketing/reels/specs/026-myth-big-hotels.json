@@ -1,0 +1,18 @@
+{
+  "id": "026-myth-big-hotels",
+  "title": "Myth buster: QR ordering is only for big hotels?",
+  "scenes": [
+    { "type": "hook", "emoji": "🙅", "main": "QR ordering\nbig hotels కే నా?", "sub": "Myth! ₹12 tea కి కూడా ✓",
+      "voice": "QR ordering పెద్ద hotels కే అనుకుంటున్నారా? తప్పు! పన్నెండు రూపాయల tea కి కూడా!" },
+    { "type": "phone", "screen": "menu-te.png", "main": "మీ tea stall menu", "sub": "Phone లో, మీ prices తో",
+      "voice": "ఇది tea stall menu. Customer phone లోనే చూసి order చేస్తాడు." },
+    { "type": "list", "bg": "cream", "main": "మీకు కావాల్సింది ఇంతే", "items": ["🧾 ఒక QR poster", "📱 Counter దగ్గర ఒక phone", "✅ Customer కి app అవసరం లేదు"],
+      "voice": "ఒక QR poster, counter దగ్గర ఒక phone. అంతే! Customer కి app అవసరం లేదు." },
+    { "type": "phone", "screen": "token-te.png", "main": "Pay → Token → Collect", "sub": "Small shop, smart counter", "sfx": "ding",
+      "voice": "Pay చేస్తే token, token చూపిస్తే tea. Simple!" },
+    { "type": "cta", "main": "Small shop ఉన్న\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "ఒక్క రోజులో setup",
+      "voice": "Small shop ఉన్న అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "QR ordering big hotels కే అనుకుంటున్నారా? ❌ ₹12 tea stall కి కూడా!\nకావాల్సింది: ఒక QR poster + counter దగ్గర ఒక phone. Customer కి app అవసరం లేదు.\n\nమీ shop లో ఏం అమ్ముతారు? Comment చేయండి 👇\nSmall shop ఉన్న అన్న కి share చేయండి 🙏\nFree demo: WhatsApp 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #SmallBusiness #QRCode #Hyderabad #ChaiShop #DigitalIndia #TeluguReels #Telangana #StreetFood"
+}
