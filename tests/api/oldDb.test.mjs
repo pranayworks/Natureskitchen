@@ -59,3 +59,20 @@ test("customers: menu loads without the cash option, UPI/test ordering and the t
   const cash = await pub(orders, "POST", "/api/orders", { shopId: SHOP, pay: "cash", lines: [{ itemId: "tea", qty: 1 }] });
   assert.equal(cash.json.code, "noCash", "cash waits for the database update instead of failing");
 });
+
+// The owner's real situation (Dec 2026): 012-014 run, 015-017 (billing cycle, plans, plan features) not yet.
+// Cash must still show and work: only the missing columns may be dropped, not allow_cash with them.
+test("cash still works when only the plan-features update is missing", async () => {
+  missingCols.clear();
+  for (const c of ["features", "plan_key", "billing_cycle", "kind", "unlocks"]) missingCols.add(c);
+  db.shops[0].allow_cash = true;
+  const m = await pub(menu, "GET", `/api/shops/${SHOP}/menu`, null, { shopId: SHOP });
+  assert.equal(m.status, 200);
+  assert.equal(m.json.shop.allow_cash, true, "cash option shows");
+  const cash = await pub(orders, "POST", "/api/orders", { shopId: SHOP, pay: "cash", lines: [{ itemId: "tea", qty: 1 }] });
+  assert.equal(cash.status, 200, JSON.stringify(cash.json));
+  assert.equal(cash.json.mode, "cash");
+  db.shops[0].allow_cash = false;
+  const off = await pub(menu, "GET", `/api/shops/${SHOP}/menu`, null, { shopId: SHOP });
+  assert.equal(off.json.shop.allow_cash, false, "owner switched cash off → hidden");
+});
