@@ -11,6 +11,8 @@ import { addMonths, indiaToday } from "@/lib/dates";
 import { logActivity } from "@/lib/activity";
 import { niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
+import { getPlans } from "@/lib/plansData";
+import { FEATURE_KEYS, FEATURES, cleanFeatures } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -19,8 +21,20 @@ const isPhone = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d).getTime());
 const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
-const NEW_SHOP_COLS = ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle"];
-const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle";
+const NEW_SHOP_COLS = ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features"];
+const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features";
+
+// Which plan (from Plans & pricing) and which features a shop gets. planKey "" = custom: features chosen by hand.
+async function planFeatures(planKey, features) {
+  if (planKey) {
+    const { plans } = await getPlans();
+    const plan = plans.find((p) => p.key === planKey && p.active !== false);
+    if (!plan) return { error: "That plan doesn't exist any more. Pick another one." };
+    return { plan_key: plan.key, features: cleanFeatures(plan.unlocks || []) };
+  }
+  return { plan_key: "", features: Array.isArray(features) ? cleanFeatures(features) : [...FEATURE_KEYS] };
+}
+const featureNames = (list) => (list || []).map((k) => FEATURES[k]?.label.split(" (")[0] || k).join(", ") || "core only";
 
 async function uniqueSlug(db, base) {
   let s = validSlug(base) ? base : slugify(`${base}-shop`);
@@ -102,7 +116,8 @@ export async function POST(req) {
   if (!shop) return fail("Shop not found", 404);
   const log = (action, details = "") => logActivity(db, actor, { action, type: "client", id: shop.id, name: shop.name, details });
   const update = async (patch, ok = {}, logAs = "", logDetails = "") => {
-    const { error } = await db.from("shops").update(patch).eq("id", shop.id);
+    // Plan details added by later database updates are skipped (not fatal) if that update hasn't been run yet.
+    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features"]);
     if (error && missingColumn(error)) return fail("Run the latest database update in Supabase (paytoken-update-all-pending.sql) to use this.", 400);
     if (error) return fail(error.message.includes("slug") ? "That short link is taken or not allowed" : "Could not save", 400);
     if (logAs) await log(logAs, logDetails);
@@ -118,6 +133,12 @@ export async function POST(req) {
       if (b.planName !== undefined) patch.plan_name = cleanText(b.planName, 60);
       if (b.planAmount !== undefined) { const n = Number(b.planAmount); if (!Number.isInteger(n) || n < 0 || n > 10000000) return fail("Invalid plan amount"); patch.plan_amount = n; }
       if (b.paidUntil !== undefined) { if (b.paidUntil && !isDate(b.paidUntil)) return fail("Invalid date"); patch.paid_until = b.paidUntil || null; }
+      if (b.planKey !== undefined || b.features !== undefined) {
+        const pf = await planFeatures(b.planKey ?? shop.plan_key ?? "", b.features);
+        if (pf.error) return fail(pf.error);
+        patch.plan_key = pf.plan_key;
+        patch.features = pf.features;
+      }
       if (b.billingCycle !== undefined) { if (!["monthly", "yearly"].includes(b.billingCycle)) return fail("Invalid billing cycle"); patch.billing_cycle = b.billingCycle; }
       if (b.ownerPhone !== undefined) { if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Invalid phone"); patch.owner_phone = b.ownerPhone || ""; }
       if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
@@ -133,10 +154,10 @@ export async function POST(req) {
       }
       if (b.splitPercent !== undefined) { const p = Number(b.splitPercent); if (!(p > 0 && p <= 100)) return fail("Shop's share must be between 0 and 100%"); patch.split_percent = Math.round(p * 100) / 100; }
       if (!Object.keys(patch).length) return fail("Nothing to change");
-      const changed = Object.keys(patch).filter((k) => String(patch[k] ?? "") !== String(shop[k] ?? ""));
+      const changed = Object.keys(patch).filter((k) => String(patch[k] ?? "") !== String(shop[k] ?? "") && !(k === "plan_key" && !patch.plan_key && !shop.plan_key));
       if (!changed.length) return NextResponse.json({ ok: true });
       const LABEL = { billing_cycle: "billing", plan_name: "plan", plan_amount: "plan price", paid_until: "paid until", owner_phone: "phone", admin_note: "note", business_type: "shop type", slug: "short link", payment_mode: "payments", split_percent: "shop's share" };
-      const details = changed.map((k) => (k === "admin_note" ? "note" : `${LABEL[k]}: ${shop[k] ?? "—"} → ${patch[k] ?? "—"}`)).join("; ");
+      const details = changed.filter((k) => k !== "plan_key").map((k) => (k === "admin_note" ? "note" : k === "features" ? `features: ${featureNames(shop.features)} → ${featureNames(patch.features)}` : `${LABEL[k]}: ${shop[k] ?? "—"} → ${patch[k] ?? "—"}`)).join("; ");
       return update(patch, {}, patch.payment_mode && patch.payment_mode !== shop.payment_mode ? "Changed payments mode" : "Edited", details);
     }
 
@@ -208,12 +229,15 @@ async function createClient(db, b) {
   try { owner = await ownerAccount(db, email); } catch (e) { return fail(e.message, 500); }
   const slug = await uniqueSlug(db, b.slug && validSlug(b.slug) ? b.slug : slugify(name));
 
+  const pf = await planFeatures(typeof b.planKey === "string" ? b.planKey : "", b.features);
+  if (pf.error) return fail(pf.error);
   const { data: shop, error } = await writeCompat((row) => db.from("shops").insert(row).select("id, slug").single(), {
+    plan_key: pf.plan_key, features: pf.features,
     owner_id: owner.id, name, area: cleanText(b.area, 100), business_type: type, slug,
     plan_name: cleanText(b.planName, 60), plan_amount: planAmount, paid_until: b.paidUntil || null,
     owner_phone: b.ownerPhone || "", admin_note: cleanText(b.note, 500),
     ...(b.billingCycle === "yearly" ? { billing_cycle: "yearly" } : {}),
-  }, ["billing_cycle"]);
+  }, ["billing_cycle", "plan_key", "features"]);
   if (error) return fail("Could not create the shop", 500);
 
   if (b.starterMenu !== false && BUSINESS_TYPES[type].menu.length) {

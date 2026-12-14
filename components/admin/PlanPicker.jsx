@@ -1,19 +1,27 @@
 "use client";
 import { CYCLES, planTitle, planPrice, planOf } from "@/lib/plans";
+import { FEATURES, FEATURE_KEYS } from "@/lib/features";
 import { rupees } from "@/lib/format";
 
-// Pick a plan (from Plans & pricing) and how often the shop pays. Name and price fill in by themselves;
-// the price can still be changed for this one shop.
-// value: { planName, planAmount, billingCycle }   onChange(next)   plans: list from /api/admin/plans
+// Pick a plan (from Plans & pricing) and how often the shop pays. Name, price and features fill in by themselves;
+// the price can still be changed for this one shop. "Custom" lets you tick features by hand.
+// value: { planKey, planName, planAmount, billingCycle, features }   onChange(next)   plans: list from /api/admin/plans
 export default function PlanPicker({ value, onChange, plans = [] }) {
   const list = plans.filter((p) => p.active !== false);
-  const plan = planOf(value.planName, list);
+  const plan = (value.planKey !== undefined ? list.find((p) => p.key === value.planKey) : null) ?? (value.planKey === "" ? null : planOf(value.planName, list));
   const cycle = value.billingCycle === "yearly" ? "yearly" : "monthly";
+  const features = Array.isArray(value.features) ? value.features : FEATURE_KEYS;
   const pick = (key, c) => {
     const p = list.find((x) => x.key === key) || null;
     const price = planPrice(p, c);
-    onChange({ ...value, billingCycle: c, planName: p ? planTitle(p, c) : value.planName, planAmount: price !== null ? String(price) : p ? "" : value.planAmount });
+    onChange({
+      ...value, planKey: p ? p.key : "", billingCycle: c,
+      planName: p ? planTitle(p, c) : value.planName,
+      planAmount: price !== null ? String(price) : p ? "" : value.planAmount,
+      features: p ? (p.unlocks || []) : features,
+    });
   };
+  const toggle = (k) => onChange({ ...value, features: features.includes(k) ? features.filter((x) => x !== k) : FEATURE_KEYS.filter((x) => x === k || features.includes(x)) });
   return (
     <>
       <label>Plan
@@ -34,6 +42,17 @@ export default function PlanPicker({ value, onChange, plans = [] }) {
       <label>Price per {CYCLES[cycle].per} (₹)
         <input inputMode="numeric" value={value.planAmount} onChange={(e) => onChange({ ...value, planAmount: e.target.value.replace(/\D/g, "") })} placeholder={plan ? "Set in Plans & pricing, or type here" : ""} />
       </label>
+      <div className="full ad-feature-box">
+        <span className="ad-muted" style={{ fontSize: 13 }}>{plan ? `What ${plan.name} turns on (change it in Plans & pricing):` : "Custom plan: tick what this shop gets."}</span>
+        <div className="ad-feature-list">
+          <span className="on">✓ Core: QR menu, UPI &amp; cash orders, tokens, KOT screen, daily report</span>
+          {FEATURE_KEYS.map((k) => plan ? (
+            <span key={k} className={features.includes(k) ? "on" : "off"}>{features.includes(k) ? "✓" : "🔒"} {FEATURES[k].label}</span>
+          ) : (
+            <label key={k} className="check"><input type="checkbox" checked={features.includes(k)} onChange={() => toggle(k)} /> {FEATURES[k].label}</label>
+          ))}
+        </div>
+      </div>
     </>
   );
 }

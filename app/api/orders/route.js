@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasFeature } from "@/lib/features";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
@@ -23,7 +24,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash", ["allow_cash"]);
+    "id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features", ["allow_cash", "features"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -42,7 +43,7 @@ export async function POST(req) {
       { status: 409 },
     );
   }
-  const { items, amount } = priceOrder(lines, menu || []);
+  const { items, amount } = priceOrder(lines, menu || [], { options: hasFeature(shop, "options") });
   if (!items.length || amount <= 0) return fail("None of these items can be ordered online.", 400, "notOrderable");
 
   // Cash at the counter: a token right away; staff collect the cash before handing over.

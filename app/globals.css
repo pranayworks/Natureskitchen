@@ -478,3 +478,16 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .plan-features li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: #e7f6ee; color: var(--ok); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
 .plan-cta { width: 100%; min-height: 48px; }
 .plan-note { font-size: 13px; margin-top: 14px; }
+
+/* Plan features: locked cards and the owner's plan box */
+.locked { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-style: dashed; background: var(--soft); }
+.locked.compact { padding: 12px 14px; }
+.your-plan ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.your-plan li.off { color: var(--mute); }
+
+.ad-feature-box { border: 1px solid var(--ad-line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; margin: 0; background: #fcfcfd; }
+.ad-feature-box legend { font-weight: 700; font-size: 14px; padding: 0 4px; }
+.ad-feature-list { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.ad-feature-list .on { color: var(--ad-green); font-weight: 600; }
+.ad-feature-list .off { color: var(--ad-mute); }
+.ad-feature-list label.check { display: flex; align-items: center; gap: 6px; font-weight: 500; }

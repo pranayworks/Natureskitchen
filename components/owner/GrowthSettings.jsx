@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { hasFeature } from "@/lib/features";
+import Locked, { YourPlan } from "@/components/owner/Locked";
 
 // Owner settings: the cart suggestion and the Google review link.
 export default function GrowthSettings({ shop, items, onChange }) {
@@ -17,6 +19,7 @@ export default function GrowthSettings({ shop, items, onChange }) {
 
   return (
     <div className="card" style={{ display: "grid", gap: 14 }}>
+      <YourPlan shop={shop} />
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
         <input type="checkbox" checked={shop.allow_cash !== false} style={{ width: 22, height: 22, minHeight: 0, marginTop: 2 }}
           onChange={(e) => save({ allow_cash: e.target.checked }, e.target.checked ? "Cash orders turned on." : "Cash orders turned off. Customers must pay by UPI.")} />
@@ -45,6 +48,7 @@ export default function GrowthSettings({ shop, items, onChange }) {
           <button className="btn-red">Save</button>
         </div>
       </form>
+      {!hasFeature(shop, "wa_summary") ? <Locked shop={shop} feature="wa_summary" /> : (
       <form style={{ display: "grid", gap: 6 }} onSubmit={(e) => {
         e.preventDefault();
         if (waPhone && !/^[6-9]\d{9}$/.test(waPhone)) return setMsg("Enter a 10-digit WhatsApp number.");
@@ -59,6 +63,7 @@ export default function GrowthSettings({ shop, items, onChange }) {
         </div>
         {shop.summary_enabled && <span className="okmsg" style={{ fontSize: 14 }}>✓ On, sending to {shop.summary_phone}</span>}
       </form>
+      )}
       <label className="row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
         <input type="checkbox" checked={!!shop.show_on_website} style={{ minHeight: 24, width: 24, flex: "none" }}
           onChange={(e) => save({ show_on_website: e.target.checked }, e.target.checked ? "Your shop name will show on the Paytoken website. Settings saved." : "Hidden from the Paytoken website. Settings saved.")} />

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hasFeature } from "@/lib/features";
 import { selectCompat } from "@/lib/dbCompat";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { indiaToday, rupees } from "@/lib/format";
@@ -62,7 +63,7 @@ export default function KotBoard({ shop }) {
         {pending.length === 0 ? (
           <p className="card muted">No pending orders. Paid orders appear here with their token number.</p>
         ) : (
-          <div className="grid">{pending.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={print} onDone={load} />)}</div>
+          <div className="grid">{pending.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={hasFeature(shop, "print") ? print : null} onDone={load} />)}</div>
         )}
         <h3 style={{ margin: "28px 0 8px" }}>Handed over today</h3>
         <div className="row" style={{ gap: 6 }}>

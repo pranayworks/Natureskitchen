@@ -12,6 +12,7 @@ import { useAdminApi } from "./useAdminApi";
 import { daysLeft, renewalMessage, checkInMessage, idleDays, invoiceNo, whenText } from "@/lib/renewal";
 import { PAYMENT_KINDS, planOf, planPrice } from "@/lib/plans";
 import PlanPicker from "./PlanPicker";
+import { FEATURES, FEATURE_KEYS } from "@/lib/features";
 
 const fmtDate = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 export const STATE = {
@@ -105,6 +106,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
 
       <dl className="ad-facts">
         <div><dt>Plan</dt><dd>{c.plan_name || "—"}{c.plan_amount ? ` · ${rupees(c.plan_amount)}/${c.billing_cycle === "yearly" ? "year" : "month"}` : ""}</dd></div>
+        <div><dt>Features</dt><dd>{Array.isArray(c.features) ? (c.features.length === FEATURE_KEYS.length ? "All features" : c.features.length ? c.features.map((k) => FEATURES[k]?.label.split(" (")[0]).join(", ") : "Core only") : "All features"}</dd></div>
         <div><dt>Paid until</dt><dd>{fmtDate(c.paid_until)}</dd></div>
         <div><dt>Received so far</dt><dd>{rupees(c.total_paid)}</dd></div>
         <div><dt>Customer money goes to</dt><dd>{c.cf_vendor_id ? `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}%` : "Bank account not added yet"}</dd></div>
@@ -196,6 +198,7 @@ function PaymentPanel({ c, act, busy, close, invoice, plans }) {
 
 function EditPanel({ c, act, busy, close, plans }) {
   const [f, setF] = useState({
+    planKey: c.plan_key !== undefined ? (c.plan_key || planOf(c.plan_name, plans)?.key || "") : undefined, features: Array.isArray(c.features) ? c.features : undefined,
     planName: c.plan_name, planAmount: String(c.plan_amount || ""), billingCycle: c.billing_cycle === "yearly" ? "yearly" : "monthly", paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, note: c.admin_note,
     businessType: c.business_type, slug: c.slug || "", paymentMode: c.payment_mode === "cashfree" ? "cashfree" : "test", splitPercent: String(Number(c.split_percent)),
   });

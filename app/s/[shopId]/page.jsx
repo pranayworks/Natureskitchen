@@ -1,5 +1,6 @@
 "use client";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
+import { hasFeature } from "@/lib/features";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/i18n";
@@ -81,7 +82,8 @@ export default function CustomerMenu({ params }) {
       return next;
     });
 
-  const onAdd = (item) => (hasOptions(item.enCat, item.en) ? setCustomizing(item) : addLine(item.id, [], 1));
+  const withOptions = hasFeature(data?.shop, "options");
+  const onAdd = (item) => (withOptions && hasOptions(item.enCat, item.en) ? setCustomizing(item) : addLine(item.id, [], 1));
   // Remove one of this item: the most recently added line (drinks can have several, e.g. "Less sugar" and plain).
   const onMinus = (item) => {
     const keys = Object.keys(cart).filter((k) => cart[k].itemId === item.id);
@@ -123,7 +125,7 @@ export default function CustomerMenu({ params }) {
   const chosen = byId.get(shop.upsell_item_id);
   const upsellItem = orderable(chosen)
     ? chosen
-    : items.filter((i) => orderable(i) && !hasOptions(i.enCat, i.en)).sort((a, b) => a.price - b.price)[0] || null;
+    : items.filter((i) => orderable(i) && !(withOptions && hasOptions(i.enCat, i.en))).sort((a, b) => a.price - b.price)[0] || null;
   const shareUrl = whatsappMenuLink(shop, items, t.shareLine, `${(process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")}/s/${shopId}`);
 
   return (

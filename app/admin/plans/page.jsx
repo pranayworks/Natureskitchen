@@ -7,9 +7,10 @@ import { useAdminApi } from "@/components/admin/useAdminApi";
 import { useOwner } from "@/components/owner/useOwner";
 import { rupees } from "@/lib/format";
 import { planOf, yearlySaving } from "@/lib/plans";
+import { FEATURES, FEATURE_KEYS, CORE_FEATURES } from "@/lib/features";
 
-const blank = { name: "", tagline: "", monthly_price: "", yearly_price: "", setup_fee: "", features: "", badge: "", highlight: false, show_on_website: true };
-const toForm = (p) => ({ ...blank, ...p, monthly_price: p.monthly_price ?? "", yearly_price: p.yearly_price ?? "", setup_fee: p.setup_fee ?? "", features: (p.features || []).join("\n") });
+const blank = { name: "", tagline: "", monthly_price: "", yearly_price: "", setup_fee: "", features: "", badge: "", highlight: false, show_on_website: true, unlocks: [] };
+const toForm = (p) => ({ ...blank, ...p, monthly_price: p.monthly_price ?? "", yearly_price: p.yearly_price ?? "", setup_fee: p.setup_fee ?? "", features: (p.features || []).join("\n"), unlocks: p.unlocks || [] });
 const digits = (v) => String(v).replace(/\D/g, "").slice(0, 8);
 
 // Plans & pricing: the subscription plans shown on the website and used for every client.
@@ -35,7 +36,8 @@ export default function PlansPage() {
 
   const act = async (body, ok) => {
     const r = await api("POST", body);
-    setMsg(r.ok ? { tone: "ok", text: ok } : { tone: "error", text: r.error || "Could not save" });
+    const extra = r.shopsUpdated ? ` ${r.shopsUpdated} shop${r.shopsUpdated === 1 ? "" : "s"} on this plan got the new features.` : "";
+    setMsg(r.ok ? { tone: "ok", text: ok + extra } : { tone: "error", text: r.error || "Could not save" });
     if (r.ok) await load();
     return r.ok;
   };
@@ -128,7 +130,19 @@ function PlanForm({ initial, onSave, onCancel, submitLabel, extra }) {
       <label>One-time setup fee (₹)<input inputMode="numeric" value={f.setup_fee} onChange={(e) => setF({ ...f, setup_fee: digits(e.target.value) })} placeholder="0 = free setup" /></label>
       <label>Badge (optional)<input maxLength={30} value={f.badge} onChange={set("badge")} placeholder="e.g. Most popular" /></label>
       <p className="full ad-muted" style={{ margin: 0, fontSize: 13 }}>{hint}</p>
-      <label className="full">What&apos;s included (one per line)<textarea rows={5} value={f.features} onChange={set("features")} /></label>
+      <fieldset className="full ad-feature-box">
+        <legend>What this plan turns on in the shop&apos;s app</legend>
+        <span className="ad-muted" style={{ fontSize: 13 }}>Always included: {CORE_FEATURES.join(", ")}.</span>
+        <div className="ad-feature-list">
+          {FEATURE_KEYS.map((k) => (
+            <label key={k} className="check"><input type="checkbox" checked={f.unlocks.includes(k)}
+              onChange={() => setF({ ...f, unlocks: f.unlocks.includes(k) ? f.unlocks.filter((x) => x !== k) : FEATURE_KEYS.filter((x) => x === k || f.unlocks.includes(x)) })} />
+              {FEATURES[k].label} <span className="ad-muted">· {FEATURES[k].where}</span></label>
+          ))}
+        </div>
+        <span className="ad-muted" style={{ fontSize: 12 }}>Saving updates every shop on this plan straight away.</span>
+      </fieldset>
+      <label className="full">What&apos;s included, as shown on the website (one per line)<textarea rows={5} value={f.features} onChange={set("features")} /></label>
       <label className="check"><input type="checkbox" checked={f.show_on_website} onChange={set("show_on_website")} /> Show on website</label>
       <label className="check"><input type="checkbox" checked={f.highlight} onChange={set("highlight")} /> <Star size={14} /> Highlight this plan</label>
       <div className="ad-form-actions">

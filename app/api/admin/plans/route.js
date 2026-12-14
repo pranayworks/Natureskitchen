@@ -6,6 +6,10 @@ import { isUuid } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { getPlans } from "@/lib/plansData";
 import { cleanPlan } from "@/lib/plans";
+import { writeCompat } from "@/lib/dbCompat";
+import { FEATURES } from "@/lib/features";
+
+const featureNames = (list) => (list || []).map((k) => FEATURES[k]?.label.split(" (")[0] || k).join(", ") || "core only";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -33,7 +37,7 @@ export async function POST(req) {
     const { plan, error: bad } = cleanPlan(b.plan);
     if (bad) return fail(bad);
     const { data: last } = await db.from("plans").select("sort").order("sort", { ascending: false }).limit(1).maybeSingle();
-    const { data, error } = await db.from("plans").insert({ ...plan, active: true, sort: (last?.sort || 0) + 1 }).select("id").single();
+    const { data, error } = await writeCompat((row) => db.from("plans").insert(row).select("id").single(), { ...plan, active: true, sort: (last?.sort || 0) + 1 }, ["unlocks"]);
     if (error) return error.code === "23505" ? fail("A plan with this name already exists") : needTable(error);
     await logActivity(db, actor, { action: "Added plan", type: "plan", id: data.id, name: plan.name, details: `${money(plan.monthly_price)}/month, ${money(plan.yearly_price)}/year` });
     refreshSite();
@@ -47,18 +51,27 @@ export async function POST(req) {
   if (b.action === "update") {
     const { plan, error: bad } = cleanPlan({ ...b.plan, key: cur.key, sort: cur.sort });
     if (bad) return fail(bad);
-    const { error } = await db.from("plans").update({ ...plan, updated_at: now }).eq("id", cur.id);
+    const { error } = await writeCompat((row) => db.from("plans").update(row).eq("id", cur.id), { ...plan, updated_at: now }, ["unlocks"]);
     if (error) return needTable(error);
+    // Shops on this plan get the new features straight away.
+    const unlocksChanged = Array.isArray(cur.unlocks) && cur.unlocks.join() !== plan.unlocks.join();
+    let shopsUpdated = 0;
+    if (unlocksChanged) {
+      const { data: onPlan } = await db.from("shops").select("id").eq("plan_key", cur.key);
+      shopsUpdated = (onPlan || []).length;
+      if (shopsUpdated) await db.from("shops").update({ features: plan.unlocks }).eq("plan_key", cur.key);
+    }
     const changes = [
       cur.monthly_price !== plan.monthly_price && `monthly ${money(cur.monthly_price)} → ${money(plan.monthly_price)}`,
       cur.yearly_price !== plan.yearly_price && `yearly ${money(cur.yearly_price)} → ${money(plan.yearly_price)}`,
       cur.setup_fee !== plan.setup_fee && `setup ${money(cur.setup_fee)} → ${money(plan.setup_fee)}`,
       cur.show_on_website !== plan.show_on_website && (plan.show_on_website ? "shown on website" : "hidden from website"),
       cur.name !== plan.name && `renamed from ${cur.name}`,
+      unlocksChanged && `features: ${featureNames(cur.unlocks)} → ${featureNames(plan.unlocks)}${shopsUpdated ? ` (${shopsUpdated} shop${shopsUpdated === 1 ? "" : "s"} updated)` : ""}`,
     ].filter(Boolean).join("; ");
     await logActivity(db, actor, { action: "Edited plan", type: "plan", id: cur.id, name: plan.name, details: changes });
     refreshSite();
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, shopsUpdated });
   }
 
   if (b.action === "archive" || b.action === "restore") {

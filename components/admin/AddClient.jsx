@@ -11,7 +11,7 @@ import { planTitle, planPrice } from "@/lib/plans";
 const startPlan = (plans) => {
   const p = plans.find((x) => x.active !== false) || null;
   const price = planPrice(p, "monthly");
-  return p ? { planName: planTitle(p, "monthly"), planAmount: price !== null ? String(price) : "" } : { planName: "", planAmount: "" };
+  return p ? { planKey: p.key, planName: planTitle(p, "monthly"), planAmount: price !== null ? String(price) : "", features: p.unlocks || [] } : { planKey: "", planName: "", planAmount: "" };
 };
 
 const empty = { shopName: "", area: "", businessType: "tea", ownerEmail: "", ownerPhone: "", planName: "", planAmount: "", billingCycle: "monthly", paidUntil: "", slug: "", note: "", starterMenu: true };

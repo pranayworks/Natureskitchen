@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { safeEqual } from "@/lib/secure";
 import { summaryParts } from "@/lib/summary";
 import { sendTemplate } from "@/lib/whatsapp";
+import { hasFeature } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,7 +23,11 @@ export async function GET(req) {
 
   const template = process.env.WHATSAPP_SUMMARY_TEMPLATE || "paytoken_daily_summary";
   const result = { day, sent: 0, skipped: 0, failed: 0 };
+  // Only shops whose plan includes the daily WhatsApp summary (shops from before plans keep it).
+  const { data: plan, error: planErr } = await db.from("shops").select("id, features");
+  const allowed = planErr ? null : new Set((plan || []).filter((x) => hasFeature(x, "wa_summary")).map((x) => x.id));
   for (const r of rows || []) {
+    if (allowed && !allowed.has(r.shop_id)) { result.skipped += 1; continue; }
     if (!Number(r.orders)) { result.skipped += 1; continue; } // no QR orders today: don't send (saves money)
     const values = summaryParts({
       shopName: r.shop_name, day, orders: r.orders, revenue: r.revenue, cups: r.cups,

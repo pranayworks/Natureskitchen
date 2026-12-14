@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { hasFeature } from "@/lib/features";
+import Locked from "@/components/owner/Locked";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { indiaToday, rupees } from "@/lib/format";
 import { summaryText } from "@/lib/summary";
@@ -45,7 +47,7 @@ export default function SalesReport({ shop }) {
   const busiest = r?.hours?.length ? [...r.hours].sort((a, b) => b.orders - a.orders || a.hour - b.hour)[0].hour : null;
   const shareText = r && summaryText({
     shopName: shop.name, day, orders: t.orders, revenue: t.revenue,
-    cups: r.items.reduce((n, i) => n + i.qty, 0), topItem: r.items[0]?.name, busyHour: busiest, yesterdayRevenue: r.yesterday.revenue,
+    cups: r.items.reduce((n, i) => n + i.qty, 0), topItem: hasFeature(shop, "insights") ? r.items[0]?.name : "", busyHour: hasFeature(shop, "insights") ? busiest : null, yesterdayRevenue: r.yesterday.revenue,
   });
   const cards = r && [
     ["Money received", rupees(t.revenue), `${change(t.revenue, r.yesterday.revenue)} vs yesterday · ${change(t.revenue, r.last_week.revenue)} vs last week`],
@@ -80,6 +82,7 @@ export default function SalesReport({ shop }) {
               </div>
             ))}
           </div>
+          {hasFeature(shop, "insights") ? (<>
           <div className="card">
             <h3 style={{ marginBottom: 12 }}>What sold</h3>
             {r.items.length ? <Bars rows={r.items} value={(i) => i.qty} label={(i) => i.name} extra={(i) => `${i.qty} · ${rupees(i.revenue)}`} />
@@ -90,6 +93,7 @@ export default function SalesReport({ shop }) {
             {r.hours.length ? <Bars rows={r.hours} value={(h) => h.orders} label={(h) => hourLabel(h.hour)} extra={(h) => `${h.orders} orders · ${rupees(h.revenue)}`} />
               : <p className="muted" style={{ margin: 0 }}>No orders on this day.</p>}
           </div>
+          </>) : <Locked shop={shop} feature="insights" />}
           {r.complaints.length > 0 && (
             <div className="card">
               <h3 style={{ marginBottom: 8 }}>What customers didn&apos;t like</h3>
