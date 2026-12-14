@@ -1,0 +1,22 @@
+{
+  "id": "002-rush-hour",
+  "title": "Rush hour, no confusion",
+  "scenes": [
+    { "type": "hook", "emoji": "😵", "main": "సాయంత్రం 5 గంటలు…\n20 మంది ఒకేసారి!", "sub": "Who paid? Who didn't?",
+      "voice": "సాయంత్రం అయిదు గంటలు. ఒకేసారి ఇరవై మంది customers. ఎవరు pay చేశారు, ఎవరు చేయలేదు?" },
+    { "type": "stat", "top": "Rush లో miss అయ్యే orders", "value": 5, "prefix": "", "suffix": " / day", "bottom": "= daily loss", "note": "తెలియకుండానే!",
+      "voice": "Rush లో రోజుకు అయిదు orders miss అయినా, తెలియకుండానే loss అవుతుంది." },
+    { "type": "brand", "main": "Paytoken తో\nrush కూడా calm", "sub": "QR ordering for tea stalls",
+      "voice": "Paytoken తో rush time కూడా calm గా ఉంటుంది." },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "Customer phone లోనే order", "sub": "Queue లేదు, అరుపులు లేవు",
+      "voice": "Customer QR scan చేసి, తన phone లోనే order చేస్తాడు. Queue లేదు, అరుపులు లేవు." },
+    { "type": "phone", "screen": "token-te.png", "main": "Pay చేస్తే Token #", "sub": "UPI paid ✓",
+      "voice": "UPI pay చేసిన వెంటనే token number వస్తుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Counter screen లో\npaid orders మాత్రమే", "sub": "Token call చేయండి → hand over",
+      "voice": "Counter screen లో paid orders మాత్రమే కనిపిస్తాయి. Token పిలిచి hand over చేయండి." },
+    { "type": "cta", "main": "Rush ఎంత ఉన్నా,", "pill": "every order paid ✓", "sub": "మీ shop లో FREE demo",
+      "voice": "Rush ఎంత ఉన్నా, ప్రతి order paid. Free demo కోసం ఇప్పుడే WhatsApp చేయండి!" }
+  ],
+  "caption": "సాయంత్రం rush లో ఎవరు pay చేశారో confusion? 😵\nPaytoken తో customer phone లోనే order చేసి UPI pay చేస్తాడు → token వస్తుంది → counter లో paid orders మాత్రమే.\n\nRush ఎంత ఉన్నా, every order paid ✓\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Business #Telangana"
+}
