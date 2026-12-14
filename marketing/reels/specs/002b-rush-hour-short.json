@@ -1,0 +1,18 @@
+{
+  "id": "002b-rush-hour-short",
+  "title": "Rush hour, no confusion (short v2: hook in 1 second, share ask)",
+  "scenes": [
+    { "type": "hook", "emoji": "🤯", "main": "Rush లో ఎవరు\npay చేశారు?", "sub": "Tea shop అన్నా, చూడు 👇",
+      "voice": "Tea shop అన్నా! Rush లో ఎవరు pay చేశారో తెలియక, రోజూ డబ్బులు పోతున్నాయా?" },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "Customer phone లోనే order", "sub": "QR scan → pay",
+      "voice": "ఇది చూడు. Customer QR scan చేసి, phone లోనే order చేసి pay చేస్తాడు." },
+    { "type": "phone", "screen": "token-te.png", "main": "Pay చేస్తేనే Token #", "sub": "UPI paid ✓", "sfx": "ding",
+      "voice": "Pay చేస్తేనే token number వస్తుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Counter లో\npaid orders మాత్రమే ✓", "sub": "No payment, no token",
+      "voice": "Counter లో paid orders మాత్రమే. No payment, no token!" },
+    { "type": "cta", "main": "మీకు తెలిసిన tea shop\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన tea shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Rush లో ఎవరు pay చేశారో confusion? 🤯\nPaytoken: customer phone లోనే order + UPI pay → token వస్తుంది → counter లో paid orders మాత్రమే.\n\nమీ shop లో rush time లో ఎంత మంది వస్తారు? Comment చేయండి 👇\nమీకు తెలిసిన tea shop అన్న కి share చేయండి 🙏\nFree demo: WhatsApp 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana #ChaiLovers"
+}

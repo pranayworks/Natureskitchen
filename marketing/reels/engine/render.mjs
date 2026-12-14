@@ -16,7 +16,7 @@ if (!specPath || !voDir || !outPath) { console.error("usage: render.mjs spec.jso
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.resolve(HERE, "../assets");
 const spec = JSON.parse(fs.readFileSync(specPath, "utf8"));
-const FPS = 30, FADE = 0.35, LEAD = 0.25;
+const FPS = 30, FADE = 0.22, LEAD = 0.08; // fast cuts: reels lose most viewers in the first 2 seconds
 
 // ---- playwright: local install, else the global one ----
 async function loadPlaywright() {
@@ -35,7 +35,7 @@ const timeline = spec.scenes.map((s, i) => {
   const vo = path.join(voDir, `${i + 1}.wav`);
   const v = fs.existsSync(vo) ? dur(vo) : 0;
   const last = i === spec.scenes.length - 1;
-  const len = Math.max(s.min || (s.type === "phone" ? 3.6 : 2.6), v + LEAD + (last ? 1.4 : 0.45));
+  const len = Math.max(s.min || (s.type === "phone" ? 2.6 : 2.0), v + LEAD + (last ? 0.9 : 0.22));
   const item = { start: t, len, vo: v ? vo : null };
   t += len;
   return item;
@@ -53,7 +53,7 @@ function sceneHtml(s, i) {
     case "hook":
       return `<section class="scene ${bg}" id="${id}">
         ${s.emoji ? `<div class="emoji a-pop" data-in="0">${esc(s.emoji)}</div>` : ""}
-        <div class="mix big a-pop" data-in="0.05">${esc(s.main)}</div>
+        <div class="mix big hookbig a-pop" data-in="0.05">${esc(s.main)}</div>
         ${s.sub ? `<div class="mix mid hl a-fade" data-in="0.45">${esc(s.sub)}</div>` : ""}
         ${s.lines ? `<div class="book a-up" data-in="0.8">${s.lines.map(([n, a]) => `<div class="line">${esc(n)} <b>${esc(a)}</b></div>`).join("")}
           ${s.stamp ? `<div class="stamp a-stamp" data-in="1.7">${esc(s.stamp)}</div>` : ""}</div>` : ""}
@@ -109,7 +109,7 @@ body { font-family: Figtree, Telugu, sans-serif; color: #22110C; position: relat
 .scene.top { justify-content: flex-start; padding-top: 100px; }
 .red { background: #E8344F; color: #fff; } .cream { background: #FFF8EF; } .dark { background: #22110C; color: #fff; }
 .mix { font-family: Figtree, Telugu, sans-serif; font-weight: 800; line-height: 1.3; }
-.big { font-size: 104px; } .mid { font-size: 72px; } .small { font-size: 46px; font-weight: 600; }
+.big { font-size: 104px; } .hookbig { font-size: 128px; line-height: 1.22; } .mid { font-size: 72px; } .small { font-size: 46px; font-weight: 600; }
 .hl { color: #FFE08A; margin-top: 18px; } .cream .hl { color: #CC1F3C; } .red-t { color: #CC1F3C; } .red .red-t { color: #FFE08A; }
 .emoji { font-size: 150px; margin-bottom: 20px; }
 .num { font-family: Figtree; font-weight: 800; font-size: 190px; color: #CC1F3C; line-height: 1; margin: 30px 0 14px; }
@@ -147,7 +147,11 @@ window.render = (t) => {
     const on = t >= start && t < start + len + F;
     el.style.opacity = on ? Math.min(tin, tout) : 0;
     if (!on) return;
-    const L = t - start;
+    // Scene 1 is fully drawn at frame 0 (no fade-in): the first frame is the hook, never an empty screen.
+    const L = (i === 0 ? 0.7 : 0) + t - start;
+    // Never a still frame: every scene slowly pushes in; the first one also "punches" on each beat.
+    const punch = i === 0 ? 0.025 * Math.max(0, Math.cos((t * Math.PI * 2) / 0.5)) ** 8 : 0;
+    el.style.transform = "scale(" + (1 + 0.05 * Math.min(1, (t - start) / len) + punch) + ")";
     el.querySelectorAll("[data-in]").forEach((e) => {
       const p = cl((L - Number(e.dataset.in)) / 0.5);
       const c = e.classList;
@@ -199,18 +203,45 @@ ff.stdin.end();
 if ((await new Promise((r) => ff.on("close", r))) !== 0) { console.error("video encode failed"); process.exit(1); }
 await browser.close();
 
-// ---- voice track: each clip starts LEAD s into its scene; loudness for Instagram (-14 LUFS) ----
+// ---- sound: voice on top, a light beat underneath (ducks while the voice speaks), a whoosh on every cut,
+// a "ding" where a scene asks for it (sfx: "ding"). All generated here: no music licence needed. -14 LUFS for Instagram.
 const clips = timeline.map((s, i) => ({ ...s, i })).filter((s) => s.vo);
 const tmpOut = outPath.replace(/\.mp4$/, "") + ".partial.mp4";
-const args = ["-y", "-loglevel", "error", "-i", silent];
+const A = (name) => path.join(work, name);
+const gen = (file, dur, expr, extra = "") =>
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", `aevalsrc='${expr}':s=44100:d=${dur}`, ...(extra ? ["-af", extra] : []), "-ac", "2", file]);
+// 120 bpm: kick on the beat, hat on the off-beat, soft shaker, two-chord pad (Am / F) underneath.
+const beat = [
+  "0.9*sin(2*PI*(45+90*exp(-25*mod(t,0.5)))*mod(t,0.5))*exp(-7*mod(t,0.5))",
+  "0.10*(2*random(0)-1)*exp(-60*mod(t+0.25,0.5))",
+  "0.03*(2*random(1)-1)*exp(-90*mod(t,0.125))",
+  "0.025*(1-exp(-3*mod(t,2)))*if(lt(mod(t,4),2),sin(2*PI*220*t)+sin(2*PI*261.6*t)+sin(2*PI*329.6*t),sin(2*PI*174.6*t)+sin(2*PI*220*t)+sin(2*PI*261.6*t))",
+].join("+");
+gen(A("bed.wav"), (TOTAL + 0.5).toFixed(2), beat, `afade=t=out:st=${Math.max(0, TOTAL - 0.8).toFixed(2)}:d=0.8`);
+gen(A("whoosh.wav"), "0.35", "(2*random(0)-1)*pow(sin(PI*t/0.35),2)*0.6", "highpass=f=900,lowpass=f=7000");
+gen(A("ding.wav"), "0.9", "0.45*sin(2*PI*1318*t)*exp(-5*t)+0.25*sin(2*PI*1976*t)*exp(-7*t)");
+const sfx = [];
+timeline.forEach((s, i) => { if (i > 0) sfx.push(["whoosh.wav", Math.max(0, s.start - 0.15)]); });
+spec.scenes.forEach((s, i) => { if (s.sfx === "ding") sfx.push(["ding.wav", timeline[i].start + 0.35]); });
+
+const args = ["-y", "-loglevel", "error", "-i", silent, "-i", A("bed.wav")];
 clips.forEach((c) => args.push("-i", c.vo));
+sfx.forEach(([f]) => args.push("-i", A(f)));
+const parts = [];
+const voIdx = (k) => k + 2, sfxIdx = (k) => clips.length + 2 + k;
+clips.forEach((c, k) => { const ms = Math.round((c.start + LEAD) * 1000); parts.push(`[${voIdx(k)}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[v${k}]`); });
+sfx.forEach(([, at], k) => { const ms = Math.round(at * 1000); parts.push(`[${sfxIdx(k)}:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.55,adelay=${ms}|${ms}[s${k}]`); });
+parts.push(`[1:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.32[bed]`);
+let out;
 if (clips.length) {
-  const f = clips.map((c, k) => { const ms = Math.round((c.start + LEAD) * 1000); return `[${k + 1}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[a${k}]`; }).join(";");
-  const mix = clips.map((_, k) => `[a${k}]`).join("") + `amix=inputs=${clips.length}:normalize=0,apad=whole_dur=${TOTAL},loudnorm=I=-14:TP=-1.5:LRA=11[aout]`;
-  args.push("-filter_complex", `${f};${mix}`, "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", String(TOTAL));
+  parts.push(`${clips.map((_, k) => `[v${k}]`).join("")}amix=inputs=${clips.length}:normalize=0,apad=whole_dur=${TOTAL},asplit=2[vox][key]`);
+  parts.push(`[bed][key]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=350[duck]`);
+  out = `[vox][duck]${sfx.map((_, k) => `[s${k}]`).join("")}amix=inputs=${2 + sfx.length}:normalize=0`;
 } else {
-  args.push("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-map", "0:v", "-map", `${1}:a`, "-c:v", "copy", "-c:a", "aac", "-shortest");
+  out = `[bed]${sfx.map((_, k) => `[s${k}]`).join("")}amix=inputs=${1 + sfx.length}:normalize=0`;
 }
+parts.push(`${out},atrim=0:${TOTAL},loudnorm=I=-14:TP=-1.5:LRA=11[aout]`);
+args.push("-filter_complex", parts.join(";"), "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", String(TOTAL));
 args.push("-movflags", "+faststart", tmpOut);
 execFileSync("ffmpeg", args, { stdio: "inherit" });
 fs.renameSync(tmpOut, outPath);
