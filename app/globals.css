@@ -491,3 +491,13 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .ad-feature-list .on { color: var(--ad-green); font-weight: 600; }
 .ad-feature-list .off { color: var(--ad-mute); }
 .ad-feature-list label.check { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+
+/* ---------- Counter poster (/poster/<shop>) ---------- */
+.poster-page { background: #f3ece4; min-height: 100vh; padding-bottom: 30px; }
+.poster-sheet { width: min(100%, 720px); margin: 0 auto; box-shadow: 0 10px 40px rgba(0,0,0,.18); }
+.token-poster .tp-qr svg { display: block; width: 100%; height: 100%; }
+@media print {
+  @page poster { size: A4 portrait; margin: 0; }
+  .poster-page { background: #fff; padding: 0; page: poster; }
+  .poster-sheet { width: 210mm; box-shadow: none; margin: 0; }
+}

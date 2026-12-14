@@ -132,6 +132,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
         <button className="ad-btn small" onClick={() => toggle("bank")}><Landmark size={14} /> Payout account</button>
         <button className="ad-btn small" onClick={() => toggle("autopay")}><Repeat size={14} /> AutoPay</button>
         <a className="ad-btn small" href={menuUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Menu</a>
+        <a className="ad-btn small" href={`/poster/${c.slug || c.id}`} target="_blank" rel="noreferrer"><FileText size={14} /> QR poster</a>
         {c.owner_phone && <a className="ad-btn small whatsapp" href={waTo(c.owner_phone, idle ? checkInMessage(c, idle.days) : `Hi ${c.name}, this is Paytoken.`)} target="_blank" rel="noreferrer"><MessageCircle size={14} /> {idle ? "Check in" : "WhatsApp"}</a>}
           {c.payments.length > 0 && <button className="ad-btn small" onClick={() => toggle("history")}>{panel === "history" ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Payments &amp; invoices ({c.payments.length})</button>}
         <button className="ad-btn small" onClick={() => toggle("log")}><History size={14} /> History</button>

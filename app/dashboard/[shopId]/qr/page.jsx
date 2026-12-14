@@ -40,7 +40,8 @@ function QrPoster({ shop }) {
         </ol>
         <div className="card" style={{ wordBreak: "break-all", fontSize: 14 }}>{url}</div>
         <div className="row">
-          <button className="btn-red" onClick={() => window.print()}>Print poster</button>
+          <a className="btn btn-red" href={`/poster/${shop.slug || shop.id}`} target="_blank" rel="noreferrer">🎟️ Print the counter poster (A4)</a>
+          <button className="btn-soft" onClick={() => window.print()}>Print this simple QR</button>
           <button className="btn-soft" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
           <a className="btn btn-soft" href={url} target="_blank" rel="noreferrer">Open customer menu</a>
           <a className="btn" style={{ background: "#25d366", color: "#08321a" }} target="_blank" rel="noreferrer"

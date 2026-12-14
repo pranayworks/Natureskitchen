@@ -1,0 +1,33 @@
+import { notFound } from "next/navigation";
+import QRCode from "qrcode";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { validSlug } from "@/lib/slug";
+import { isUuid } from "@/lib/format";
+import TokenPoster from "@/components/poster/TokenPoster";
+import PrintBar from "./PrintBar";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "QR poster · Paytoken", robots: { index: false } };
+
+// Printable counter poster for a shop: /poster/<short link or shop id>. Only public things are shown
+// (shop name, area, menu link), the same as the QR itself would reveal.
+export default async function PosterPage({ params }) {
+  const { shop: key } = await params;
+  const k = String(key || "").toLowerCase();
+  let shop = null;
+  try {
+    const q = supabaseAdmin().from("shops").select("id, name, area, slug");
+    const { data } = await (isUuid(k) ? q.eq("id", k) : validSlug(k) ? q.eq("slug", k) : q.eq("id", "00000000-0000-0000-0000-000000000000")).maybeSingle();
+    shop = data;
+  } catch { /* not found */ }
+  if (!shop) notFound();
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://paytoken-app.vercel.app").replace(/\/+$/, "");
+  const url = shop.slug ? `${base}/${shop.slug}` : `${base}/s/${shop.id}`;
+  const qrSvg = await QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#22110C", light: "#FFFFFF" } });
+  return (
+    <main className="poster-page">
+      <PrintBar name={shop.name} />
+      <div className="poster-sheet"><TokenPoster shopName={shop.name} area={shop.area} qrSvg={qrSvg} url={url} /></div>
+    </main>
+  );
+}

@@ -1,0 +1,113 @@
+// The counter poster: a giant token ticket with a mystery "#?" token. The QR sits in the ticket stub.
+// A4 portrait. Every size is in cqw (1cqw = 1% of the poster width), so it looks the same on screen and on paper.
+// qrSvg: an SVG string of the QR (crisp at any print size). url: printed at the bottom for people who can't scan.
+
+const RED = "#E8344F", RED_D = "#CC1F3C", YEL = "#F5B301", INK = "#22110C", CREAM = "#FFF8EF";
+
+function ChaiGlass({ style }) {
+  // A cutting-chai glass with steam: drawn, so it prints sharp.
+  return (
+    <svg viewBox="0 0 120 170" style={style} aria-hidden="true">
+      <g fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".9">
+        <path d="M42 50c-10-12 10-18 0-32" /><path d="M62 46c-10-12 10-18 0-32" /><path d="M82 50c-10-12 10-18 0-32" />
+      </g>
+      <path d="M18 62h84l-10 98a8 8 0 0 1-8 7H36a8 8 0 0 1-8-7z" fill="#fff" opacity=".35" />
+      <path d="M23 82h74l-7.5 76a6 6 0 0 1-6 5H36.5a6 6 0 0 1-6-5z" fill="#C0702A" />
+      <path d="M23 82h74l-1.4 14H24.4z" fill="#E9B27A" />
+      <g stroke="#fff" strokeWidth="3" opacity=".45"><path d="M36 64l6 98" /><path d="M60 64v100" /><path d="M84 64l-6 98" /></g>
+      <path d="M18 62h84" stroke="#fff" strokeWidth="6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const STEPS = [
+  ["📱", "Scan", "స్కాన్"],
+  ["💳", "Pay", "UPI / Cash"],
+  ["🎟️", "Get token", "టోకెన్"],
+  ["☕", "Collect", "తీసుకోండి"],
+];
+
+export default function TokenPoster({ shopName, area = "", qrSvg, url = "" }) {
+  const shortUrl = url.replace(/^https?:\/\//, "");
+  const nameSize = shopName.length > 26 ? 5.6 : shopName.length > 16 ? 6.6 : 8;
+  const notch = (side) => ({ position: "absolute", [side]: "-3cqw", top: "calc(50% - 3cqw)", width: "6cqw", height: "6cqw", borderRadius: "50%", background: RED });
+  return (
+    <div className="token-poster" style={{
+      containerType: "inline-size", width: "100%", aspectRatio: "210 / 297", position: "relative", overflow: "hidden",
+      display: "flex", flexDirection: "column",
+      background: `radial-gradient(circle at 12% 6%, #ff5a72 0 20%, transparent 20.2%), radial-gradient(circle at 98% 44%, ${RED_D} 0 16%, transparent 16.2%), ${RED}`,
+      color: "#fff", fontFamily: "Figtree, 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, sans-serif", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact",
+    }}>
+      {/* a few faded tokens in the corners */}
+      {[["84cqw", "44cqw", 14, 12]].map(([l, t, r, n]) => (
+        <div key={n} aria-hidden="true" style={{ position: "absolute", left: l, top: t, transform: `rotate(${r}deg)`, background: "rgba(255,255,255,.13)", borderRadius: "1.2cqw", padding: "0.5cqw 1.4cqw", fontWeight: 800, fontSize: "3cqw" }}>#{n}</div>
+      ))}
+
+      {/* header: shop + chai glass */}
+      <div style={{ position: "relative", padding: "5cqw 6cqw 0", display: "grid", gridTemplateColumns: "1fr auto", gap: "3cqw", alignItems: "start" }}>
+        <div>
+          <div style={{ fontWeight: 800, fontSize: `${nameSize}cqw`, lineHeight: 1.05, letterSpacing: "-0.03em" }}>{shopName}</div>
+          {area && <div style={{ fontSize: "3.2cqw", opacity: 0.92, marginTop: "1cqw" }}>📍 {area}</div>}
+        </div>
+        <div style={{ position: "relative", width: "16cqw", textAlign: "center" }}>
+          <ChaiGlass style={{ width: "9.5cqw", display: "block", margin: "0 auto" }} />
+          <div style={{ marginTop: "0.4cqw", background: "#fff", color: INK, borderRadius: "2cqw", padding: "0.7cqw 0.8cqw", fontWeight: 800, fontSize: "2.4cqw", lineHeight: 1.2, transform: "rotate(-4deg)" }}>No app<br />needed! 🙌</div>
+        </div>
+      </div>
+
+      <div style={{ position: "relative", padding: "1.5cqw 6cqw 0" }}>
+        <div style={{ fontWeight: 800, fontSize: "7.8cqw", lineHeight: 1.1, color: "#FFE08A" }}>లైన్ వద్దు.<br />Scan చేయండి!</div>
+        <div style={{ fontWeight: 600, fontSize: "3.5cqw", marginTop: "1cqw" }}>Skip the queue. Order &amp; pay on your phone.</div>
+      </div>
+
+      {/* THE TICKET */}
+      <div style={{ position: "relative", margin: "4cqw auto 0", width: "88cqw", transform: "rotate(-2.5deg)", filter: "drop-shadow(0 2cqw 2.5cqw rgba(0,0,0,.25))" }}>
+        <div style={{ position: "relative", display: "grid", gridTemplateColumns: "1fr 39cqw", background: YEL, borderRadius: "3cqw", color: INK }}>
+          <div style={notch("left")} />
+          <div style={notch("right")} />
+          <div style={{ padding: "4cqw 2cqw 4cqw 6cqw", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+            <div style={{ fontWeight: 800, fontSize: "3cqw", letterSpacing: "0.18em" }}>YOUR TOKEN</div>
+            <div style={{ fontWeight: 800, fontSize: "20cqw", lineHeight: 0.95, color: RED_D, letterSpacing: "-0.05em" }}>#?</div>
+            <div style={{ fontWeight: 800, fontSize: "3.5cqw", lineHeight: 1.25, marginTop: "1.5cqw" }}>Scan to find out 👉</div>
+            <div style={{ fontWeight: 600, fontSize: "3.1cqw", marginTop: "0.6cqw" }}>మీ టోకెన్ నంబర్ ఎంత?</div>
+          </div>
+          <div style={{ position: "relative", borderLeft: `0.6cqw dashed ${INK}40`, padding: "3.6cqw 4cqw 2.4cqw 3.6cqw", display: "grid", justifyItems: "center" }}>
+            <div style={{ position: "relative", width: "30cqw", height: "30cqw", background: "#fff", borderRadius: "2.4cqw", padding: "1.8cqw" }}>
+              {[["top", "left"], ["top", "right"], ["bottom", "left"], ["bottom", "right"]].map(([v, h]) => (
+                <span key={v + h} aria-hidden="true" style={{ position: "absolute", [v]: "-1.2cqw", [h]: "-1.2cqw", width: "6cqw", height: "6cqw", [`border${v[0].toUpperCase() + v.slice(1)}`]: `1.1cqw solid ${INK}`, [`border${h[0].toUpperCase() + h.slice(1)}`]: `1.1cqw solid ${INK}`, borderRadius: v === "top" ? (h === "left" ? "2.4cqw 0 0 0" : "0 2.4cqw 0 0") : (h === "left" ? "0 0 0 2.4cqw" : "0 0 2.4cqw 0") }} />
+              ))}
+              <div className="tp-qr" style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: qrSvg || "" }} />
+            </div>
+            <div style={{ marginTop: "2cqw", fontWeight: 800, fontSize: "3.1cqw", letterSpacing: "0.12em" }}>SCAN ME</div>
+          </div>
+        </div>
+      </div>
+
+      {/* steps */}
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "2cqw", margin: "5cqw 5cqw 0", textAlign: "center" }}>
+        {STEPS.map(([icon, en, te], i) => (
+          <div key={en} style={{ position: "relative" }}>
+            <div style={{ width: "10.5cqw", height: "10.5cqw", margin: "0 auto", borderRadius: "50%", background: CREAM, display: "grid", placeItems: "center", fontSize: "5.2cqw", boxShadow: "0 1cqw 0 rgba(0,0,0,.15)" }}>{icon}</div>
+            {i < 3 && <div aria-hidden="true" style={{ position: "absolute", top: "3.6cqw", right: "-3.3cqw", fontWeight: 800, fontSize: "4cqw", color: "#FFE08A" }}>→</div>}
+            <div style={{ fontWeight: 800, fontSize: "3cqw", marginTop: "1.3cqw", lineHeight: 1.15 }}>{en}</div>
+            <div style={{ fontWeight: 600, fontSize: "2.7cqw", opacity: 0.92 }}>{te}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ flex: 1 }} />
+      <div style={{ position: "relative", textAlign: "center", fontWeight: 800, fontSize: "3.2cqw", padding: "0 6cqw 2.6cqw" }}>
+        Menu in English · తెలుగు · हिंदी
+      </div>
+
+      {/* footer */}
+      <div style={{ position: "relative", background: CREAM, color: INK, padding: "2.2cqw 6cqw", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "2cqw" }}>
+        <div style={{ fontSize: shortUrl.length > 34 ? "2.15cqw" : "2.5cqw", fontWeight: 600, whiteSpace: "nowrap" }}>{shortUrl ? <>Can&apos;t scan? <b>{shortUrl}</b></> : null}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: "1cqw", fontWeight: 800, fontSize: "3cqw", whiteSpace: "nowrap" }}>
+          <span style={{ fontWeight: 600, fontSize: "2.4cqw" }}>by</span>
+          <span style={{ color: RED }}>Pay</span><span style={{ background: YEL, borderRadius: "1cqw", padding: "0.2cqw 1.2cqw" }}>token</span>
+        </div>
+      </div>
+    </div>
+  );
+}
