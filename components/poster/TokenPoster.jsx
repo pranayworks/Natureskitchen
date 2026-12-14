@@ -27,7 +27,23 @@ const STEPS = [
   ["☕", "Collect", "తీసుకోండి"],
 ];
 
-export default function TokenPoster({ shopName, area = "", qrSvg, url = "" }) {
+// The same poster also works for Paytoken's own marketing (variant="business"): it speaks to shop owners
+// and its QR opens the Paytoken website instead of a shop's menu.
+const BUSINESS = {
+  bubble: <>Free<br />demo! 🎁</>,
+  headline: <>Khata కి<br />bye bye!</>,
+  sub: "Shop owners: QR ordering + UPI + tokens.",
+  ticketTop: "YOUR SHOP",
+  ticketBig: "₹0",
+  ticketLine: "khata loss. Scan to see how 👉",
+  ticketTe: "మీ shop కి Paytoken",
+  steps: [["📱", "Scan", "స్కాన్"], ["🎁", "Free demo", "ఫ్రీ demo"], ["🧾", "QR at shop", "మీ shop లో"], ["💰", "No khata", "Khata zero"]],
+  bottom: "WhatsApp 80749 35169 · Hyderabad",
+};
+
+export default function TokenPoster({ shopName, area = "", qrSvg, url = "", variant = "shop" }) {
+  const B = variant === "business" ? BUSINESS : null;
+  const steps = B ? B.steps : STEPS;
   const shortUrl = url.replace(/^https?:\/\//, "");
   const nameSize = shopName.length > 26 ? 5.6 : shopName.length > 16 ? 6.6 : 8;
   const notch = (side) => ({ position: "absolute", [side]: "-3cqw", top: "calc(50% - 3cqw)", width: "6cqw", height: "6cqw", borderRadius: "50%", background: RED });
@@ -47,17 +63,17 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "" }) {
       <div style={{ position: "relative", padding: "5cqw 6cqw 0", display: "grid", gridTemplateColumns: "1fr auto", gap: "3cqw", alignItems: "start" }}>
         <div>
           <div style={{ fontWeight: 800, fontSize: `${nameSize}cqw`, lineHeight: 1.05, letterSpacing: "-0.03em" }}>{shopName}</div>
-          {area && <div style={{ fontSize: "3.2cqw", opacity: 0.92, marginTop: "1cqw" }}>📍 {area}</div>}
+          {area && <div style={{ fontSize: "3.2cqw", opacity: 0.92, marginTop: "1cqw" }}>{B ? "" : "📍 "}{area}</div>}
         </div>
         <div style={{ position: "relative", width: "16cqw", textAlign: "center" }}>
           <ChaiGlass style={{ width: "9.5cqw", display: "block", margin: "0 auto" }} />
-          <div style={{ marginTop: "0.4cqw", background: "#fff", color: INK, borderRadius: "2cqw", padding: "0.7cqw 0.8cqw", fontWeight: 800, fontSize: "2.4cqw", lineHeight: 1.2, transform: "rotate(-4deg)" }}>No app<br />needed! 🙌</div>
+          <div style={{ marginTop: "0.4cqw", background: "#fff", color: INK, borderRadius: "2cqw", padding: "0.7cqw 0.8cqw", fontWeight: 800, fontSize: "2.4cqw", lineHeight: 1.2, transform: "rotate(-4deg)" }}>{B ? B.bubble : <>No app<br />needed! 🙌</>}</div>
         </div>
       </div>
 
       <div style={{ position: "relative", padding: "1.5cqw 6cqw 0" }}>
-        <div style={{ fontWeight: 800, fontSize: "7.8cqw", lineHeight: 1.1, color: "#FFE08A" }}>లైన్ వద్దు.<br />Scan చేయండి!</div>
-        <div style={{ fontWeight: 600, fontSize: "3.5cqw", marginTop: "1cqw" }}>Skip the queue. Order &amp; pay on your phone.</div>
+        <div style={{ fontWeight: 800, fontSize: "7.8cqw", lineHeight: 1.1, color: "#FFE08A" }}>{B ? B.headline : <>లైన్ వద్దు.<br />Scan చేయండి!</>}</div>
+        <div style={{ fontWeight: 600, fontSize: "3.5cqw", marginTop: "1cqw" }}>{B ? B.sub : "Skip the queue. Order & pay on your phone."}</div>
       </div>
 
       {/* THE TICKET */}
@@ -66,10 +82,10 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "" }) {
           <div style={notch("left")} />
           <div style={notch("right")} />
           <div style={{ padding: "4cqw 2cqw 4cqw 6cqw", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-            <div style={{ fontWeight: 800, fontSize: "3cqw", letterSpacing: "0.18em" }}>YOUR TOKEN</div>
-            <div style={{ fontWeight: 800, fontSize: "20cqw", lineHeight: 0.95, color: RED_D, letterSpacing: "-0.05em" }}>#?</div>
-            <div style={{ fontWeight: 800, fontSize: "3.5cqw", lineHeight: 1.25, marginTop: "1.5cqw" }}>Scan to find out 👉</div>
-            <div style={{ fontWeight: 600, fontSize: "3.1cqw", marginTop: "0.6cqw" }}>మీ టోకెన్ నంబర్ ఎంత?</div>
+            <div style={{ fontWeight: 800, fontSize: "3cqw", letterSpacing: "0.18em" }}>{B ? B.ticketTop : "YOUR TOKEN"}</div>
+            <div style={{ fontWeight: 800, fontSize: "20cqw", lineHeight: 0.95, color: RED_D, letterSpacing: "-0.05em" }}>{B ? B.ticketBig : "#?"}</div>
+            <div style={{ fontWeight: 800, fontSize: "3.5cqw", lineHeight: 1.25, marginTop: "1.5cqw" }}>{B ? B.ticketLine : "Scan to find out 👉"}</div>
+            <div style={{ fontWeight: 600, fontSize: "3.1cqw", marginTop: "0.6cqw" }}>{B ? B.ticketTe : "మీ టోకెన్ నంబర్ ఎంత?"}</div>
           </div>
           <div style={{ position: "relative", borderLeft: `0.6cqw dashed ${INK}40`, padding: "3.6cqw 4cqw 2.4cqw 3.6cqw", display: "grid", justifyItems: "center" }}>
             <div style={{ position: "relative", width: "30cqw", height: "30cqw", background: "#fff", borderRadius: "2.4cqw", padding: "1.8cqw" }}>
@@ -85,7 +101,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "" }) {
 
       {/* steps */}
       <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "2cqw", margin: "5cqw 5cqw 0", textAlign: "center" }}>
-        {STEPS.map(([icon, en, te], i) => (
+        {steps.map(([icon, en, te], i) => (
           <div key={en} style={{ position: "relative" }}>
             <div style={{ width: "10.5cqw", height: "10.5cqw", margin: "0 auto", borderRadius: "50%", background: CREAM, display: "grid", placeItems: "center", fontSize: "5.2cqw", boxShadow: "0 1cqw 0 rgba(0,0,0,.15)" }}>{icon}</div>
             {i < 3 && <div aria-hidden="true" style={{ position: "absolute", top: "3.6cqw", right: "-3.3cqw", fontWeight: 800, fontSize: "4cqw", color: "#FFE08A" }}>→</div>}
@@ -97,7 +113,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "" }) {
 
       <div style={{ flex: 1 }} />
       <div style={{ position: "relative", textAlign: "center", fontWeight: 800, fontSize: "3.2cqw", padding: "0 6cqw 2.6cqw" }}>
-        Menu in English · తెలుగు · हिंदी
+        {B ? B.bottom : "Menu in English · తెలుగు · हिंदी"}
       </div>
 
       {/* footer */}

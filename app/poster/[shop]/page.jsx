@@ -14,6 +14,18 @@ export const metadata = { title: "QR poster · Paytoken", robots: { index: false
 export default async function PosterPage({ params }) {
   const { shop: key } = await params;
   const k = String(key || "").toLowerCase();
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://paytoken-app.vercel.app").replace(/\/+$/, "");
+  // Paytoken's own marketing poster: /poster/paytoken → QR opens the website (tagged so leads show where they came from).
+  if (k === "paytoken") {
+    const url = `${base}/?ref=poster`;
+    const qrSvg = await QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#22110C", light: "#FFFFFF" } });
+    return (
+      <main className="poster-page">
+        <PrintBar name="Paytoken (marketing)" />
+        <div className="poster-sheet"><TokenPoster variant="business" shopName="Paytoken" area="QR ordering for tea stalls & small shops" qrSvg={qrSvg} url={base} /></div>
+      </main>
+    );
+  }
   let shop = null;
   try {
     const q = supabaseAdmin().from("shops").select("id, name, area, slug");
@@ -21,7 +33,6 @@ export default async function PosterPage({ params }) {
     shop = data;
   } catch { /* not found */ }
   if (!shop) notFound();
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://paytoken-app.vercel.app").replace(/\/+$/, "");
   const url = shop.slug ? `${base}/${shop.slug}` : `${base}/s/${shop.id}`;
   const qrSvg = await QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#22110C", light: "#FFFFFF" } });
   return (
