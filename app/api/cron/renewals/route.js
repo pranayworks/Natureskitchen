@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { missingColumn } from "@/lib/dbCompat";
+import { selectCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { safeEqual } from "@/lib/secure";
 import { indiaToday } from "@/lib/dates";
@@ -23,13 +23,13 @@ export async function GET(req) {
 
   const db = supabaseAdmin();
   const today = indiaToday();
-  const { data, error } = await db.from("shops")
-    .select("id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, renewal_reminded_for")
-    .not("paid_until", "is", null).limit(5000);
+  const { data, error } = await selectCompat((c) => db.from("shops").select(c).not("paid_until", "is", null).limit(5000),
+    "id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, renewal_reminded_for, autopay_status", ["autopay_status"]);
   // Before the database update is run, don't send anything: we couldn't remember who was already reminded.
   if (error) return NextResponse.json({ error: missingColumn(error) ? "Run the database update first" : "Could not load clients" }, { status: 500 });
 
-  const due = renewalsDue(data || [], today);
+  // Shops on AutoPay renew by themselves: no "please pay" message unless the charge failed and the plan ran out.
+  const due = renewalsDue(data || [], today).filter((s) => !(s.autopay_status === "ACTIVE" && s.days_left >= 0));
   const result = { today, due: due.length, sent: 0, failed: 0, skipped: 0, emailed: false };
   for (const s of due) {
     if (s.reminded || s.days_left < 0 || !s.owner_phone) { result.skipped += 1; continue; }

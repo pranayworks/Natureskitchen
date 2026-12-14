@@ -6,8 +6,10 @@ import { cleanText } from "@/lib/secure";
 import { isUuid } from "@/lib/format";
 import { BUSINESS_TYPES, TYPE_KEYS } from "@/lib/businessTypes";
 import { slugify, validSlug } from "@/lib/slug";
-import { createVendor, getVendorStatus, vendorIdFor, cashfreeConfigured } from "@/lib/cashfree";
-import { addMonths, indiaToday } from "@/lib/dates";
+import { createVendor, getVendorStatus, vendorIdFor, cashfreeConfigured, createSubscription, getSubscription, cancelSubscription, subscriptionIdFor } from "@/lib/cashfree";
+import { randomBytes } from "node:crypto";
+import { AUTOPAY_COLS, autopayLabel } from "@/lib/autopay";
+import { addMonths, addDays, indiaToday } from "@/lib/dates";
 import { logActivity } from "@/lib/activity";
 import { niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
@@ -21,8 +23,8 @@ const isPhone = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d).getTime());
 const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
-const NEW_SHOP_COLS = ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features"];
-const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features";
+const NEW_SHOP_COLS = ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features", ...AUTOPAY_COLS];
+const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, " + AUTOPAY_COLS.join(", ");
 
 // Which plan (from Plans & pricing) and which features a shop gets. planKey "" = custom: features chosen by hand.
 async function planFeatures(planKey, features) {
@@ -117,7 +119,7 @@ export async function POST(req) {
   const log = (action, details = "") => logActivity(db, actor, { action, type: "client", id: shop.id, name: shop.name, details });
   const update = async (patch, ok = {}, logAs = "", logDetails = "") => {
     // Plan details added by later database updates are skipped (not fatal) if that update hasn't been run yet.
-    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features"]);
+    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features", ...AUTOPAY_COLS]);
     if (error && missingColumn(error)) return fail("Run the latest database update in Supabase (paytoken-update-all-pending.sql) to use this.", 400);
     if (error) return fail(error.message.includes("slug") ? "That short link is taken or not allowed" : "Could not save", 400);
     if (logAs) await log(logAs, logDetails);
@@ -208,6 +210,48 @@ export async function POST(req) {
       if (!shop.cf_vendor_id) return fail("No bank account added yet");
       try { const status = await getVendorStatus(shop.cf_vendor_id); return update({ cf_vendor_status: status }, { status }); }
       catch (e) { return fail(e.message, 502); }
+    }
+
+    // ---- AutoPay for the Paytoken plan fee (Cashfree Subscriptions) ----
+    case "autopayStart": {
+      if (!cashfreeConfigured()) return fail("Cashfree isn't connected yet. Add CASHFREE_CLIENT_ID and CASHFREE_CLIENT_SECRET in Vercel first.");
+      if (!("autopay_status" in shop)) return fail("Run the latest database update in Supabase (paytoken-update-autopay.sql) to use AutoPay.");
+      if (!(shop.plan_amount > 0)) return fail("Set the plan price first (Edit → plan), then set up AutoPay.");
+      if (!shop.owner_phone) return fail("Add the owner's WhatsApp number first (Edit → phone).");
+      if (shop.autopay_status === "ACTIVE") return fail("AutoPay is already on for this shop. Cancel it first to change the amount.");
+      const { data: owner } = await db.auth.admin.getUserById(shop.owner_id);
+      const email = owner?.user?.email;
+      if (!email) return fail("This shop has no owner email");
+      // First automatic charge: the day the current plan runs out (at least 2 days from now, for the bank's pre-debit notice).
+      const soonest = addDays(indiaToday(), 2);
+      const firstDay = shop.paid_until && shop.paid_until > soonest ? shop.paid_until : soonest;
+      const subscriptionId = subscriptionIdFor(shop.id);
+      const key = randomBytes(18).toString("hex");
+      const link = `${site()}/autopay/${shop.id}?k=${key}`;
+      let sub;
+      try {
+        sub = await createSubscription({
+          subscriptionId, amount: shop.plan_amount, cycle: shop.billing_cycle || "monthly", firstCharge: `${firstDay}T10:00:00+05:30`,
+          planName: `Paytoken ${shop.plan_name || "plan"}`, customer: { name: shop.name, email, phone: shop.owner_phone }, returnUrl: `${link}&done=1`,
+        });
+      } catch (e) { return fail(e.message, 502); }
+      return update({ autopay_subscription_id: subscriptionId, autopay_session_id: sub.sessionId, autopay_key: key, autopay_status: "LINK_SENT", autopay_amount: shop.plan_amount, autopay_next_date: firstDay, autopay_note: "", autopay_updated_at: new Date().toISOString() },
+        { link, firstCharge: firstDay }, "Made AutoPay link", `₹${shop.plan_amount.toLocaleString("en-IN")} ${shop.billing_cycle === "yearly" ? "per year" : "per month"}, first charge ${niceDate(firstDay)}`);
+    }
+
+    case "autopayRefresh": {
+      if (!shop.autopay_subscription_id) return fail("AutoPay isn't set up for this shop");
+      try {
+        const s = await getSubscription(shop.autopay_subscription_id);
+        return update({ autopay_status: s.status || shop.autopay_status, autopay_next_date: s.next ? String(s.next).slice(0, 10) : shop.autopay_next_date, autopay_updated_at: new Date().toISOString() }, { status: s.status, label: autopayLabel(s.status) });
+      } catch (e) { return fail(e.message, 502); }
+    }
+
+    case "autopayCancel": {
+      if (!shop.autopay_subscription_id) return fail("AutoPay isn't set up for this shop");
+      try { await cancelSubscription(shop.autopay_subscription_id); }
+      catch (e) { if (!["LINK_SENT", "LINK_EXPIRED", "EXPIRED", "INITIALIZED"].includes(shop.autopay_status)) return fail(e.message, 502); }
+      return update({ autopay_status: "CANCELLED", autopay_session_id: "", autopay_key: "", autopay_next_date: null, autopay_updated_at: new Date().toISOString() }, {}, "Cancelled AutoPay");
     }
 
     default: return fail("Unknown action");

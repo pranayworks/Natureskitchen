@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown } from "lucide-react";
+import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle } from "lucide-react";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
 import { planState, indiaToday } from "@/lib/dates";
 import { rupees } from "@/lib/format";
@@ -109,6 +109,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
         <div><dt>Features</dt><dd>{Array.isArray(c.features) ? (c.features.length === FEATURE_KEYS.length ? "All features" : c.features.length ? c.features.map((k) => FEATURES[k]?.label.split(" (")[0]).join(", ") : "Core only") : "All features"}</dd></div>
         <div><dt>Paid until</dt><dd>{fmtDate(c.paid_until)}</dd></div>
         <div><dt>Received so far</dt><dd>{rupees(c.total_paid)}</dd></div>
+        {"autopay_status" in c && <div><dt>AutoPay</dt><dd><AutopayChip c={c} /></dd></div>}
         <div><dt>Customer money goes to</dt><dd>{c.cf_vendor_id ? `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}%` : "Bank account not added yet"}</dd></div>
         <div><dt>Short link</dt><dd><a href={menuUrl} target="_blank" rel="noreferrer">{menuUrl.replace(/^https?:\/\//, "")}</a></dd></div>
       </dl>
@@ -129,6 +130,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
         <button className="ad-btn small" disabled={busy || !c.owner_email} onClick={sendLink}><KeyRound size={14} /> Login link</button>
         <button className="ad-btn small" onClick={() => toggle("edit")}><Pencil size={14} /> Edit</button>
         <button className="ad-btn small" onClick={() => toggle("bank")}><Landmark size={14} /> Payout account</button>
+        <button className="ad-btn small" onClick={() => toggle("autopay")}><Repeat size={14} /> AutoPay</button>
         <a className="ad-btn small" href={menuUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Menu</a>
         {c.owner_phone && <a className="ad-btn small whatsapp" href={waTo(c.owner_phone, idle ? checkInMessage(c, idle.days) : `Hi ${c.name}, this is Paytoken.`)} target="_blank" rel="noreferrer"><MessageCircle size={14} /> {idle ? "Check in" : "WhatsApp"}</a>}
           {c.payments.length > 0 && <button className="ad-btn small" onClick={() => toggle("history")}>{panel === "history" ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Payments &amp; invoices ({c.payments.length})</button>}
@@ -139,6 +141,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
       {panel === "log" && <ClientLog id={c.id} />}
       {panel === "edit" && <EditPanel c={c} act={act} busy={busy} close={() => setPanel("")} plans={plans} />}
       {panel === "bank" && <BankPanel c={c} act={act} busy={busy} cashfree={cashfree} />}
+      {panel === "autopay" && <AutopayPanel c={c} act={act} busy={busy} cashfree={cashfree} base={base} notify={notify} />}
       {panel === "history" && (
         <div className="ad-sub-panel" style={{ padding: 0 }}>
           <table className="ad-table"><thead><tr><th>Invoice</th><th>Date</th><th>Method</th><th>Note</th><th className="num">Amount</th><th></th></tr></thead>
@@ -273,6 +276,51 @@ function ClientLog({ id }) {
     <div className="ad-sub-panel" style={{ padding: 0 }}>
       <table className="ad-table"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
         <tbody>{items.map((a) => <tr key={a.id}><td style={{ whiteSpace: "nowrap" }}>{new Date(a.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</td><td>{a.actor_email || "—"}</td><td><strong>{a.action}</strong>{a.details ? <span className="ad-muted"> · {a.details}</span> : null}</td></tr>)}</tbody></table>
+    </div>
+  );
+}
+
+// ---------- AutoPay: the shop's Paytoken fee charged automatically every month/year (Cashfree Subscriptions) ----------
+const AP = {
+  NONE: ["Not set up", "gray"], LINK_SENT: ["Waiting for owner to approve", "amber"], INITIALIZED: ["Waiting for owner to approve", "amber"],
+  BANK_APPROVAL_PENDING: ["Approved, bank confirming", "amber"], ACTIVE: ["On", "green"], ON_HOLD: ["On hold", "red"],
+  PAYMENT_FAILED: ["Last charge failed", "red"], CUSTOMER_PAUSED: ["Paused by owner", "amber"], CUSTOMER_CANCELLED: ["Cancelled by owner", "red"],
+  CANCELLED: ["Cancelled", "gray"], COMPLETED: ["Ended", "gray"], EXPIRED: ["Link expired", "gray"], LINK_EXPIRED: ["Link expired", "gray"],
+};
+function AutopayChip({ c }) {
+  const [label, tone] = AP[c.autopay_status] || [c.autopay_status || "Not set up", "gray"];
+  return <><Badge tone={tone}>{label}</Badge>{c.autopay_status === "ACTIVE" && c.autopay_next_date ? ` · next ${rupees(c.autopay_amount)} on ${fmtDate(c.autopay_next_date)}` : ""}</>;
+}
+export const autopayMessage = (c, link) =>
+  `Hi ${c.name} 👋\n\nSet up AutoPay for your Paytoken plan so it renews by itself. No reminders, no missed days.\n\n` +
+  `💳 ${rupees(c.plan_amount)} every ${c.billing_cycle === "yearly" ? "year" : "month"}\n` +
+  `✅ Approve once in your UPI app with your UPI PIN (₹1 check, refunded)\n🔔 Your bank sends an SMS before every payment\n❌ Cancel any time from your UPI app\n\n` +
+  `Tap to set it up (1 minute):\n${link}\n\n– Team Paytoken`;
+
+function AutopayPanel({ c, act, busy, cashfree, base, notify }) {
+  if (!("autopay_status" in c)) return <div className="ad-sub-panel"><p className="ad-muted" style={{ margin: 0 }}>Run the AutoPay database update in Supabase (paytoken-update-autopay.sql) to use this.</p></div>;
+  const link = c.autopay_key ? `${base}/autopay/${c.id}?k=${c.autopay_key}` : "";
+  const waiting = ["LINK_SENT", "INITIALIZED"].includes(c.autopay_status);
+  const live = ["ACTIVE", "BANK_APPROVAL_PENDING", "ON_HOLD", "PAYMENT_FAILED", "CUSTOMER_PAUSED"].includes(c.autopay_status);
+  const start = async () => {
+    const r = await act({ action: "autopayStart" }, (x) => `AutoPay link made. First charge on ${fmtDate(x.firstCharge)}.`);
+    if (r?.link && c.owner_phone) window.open(waTo(c.owner_phone, autopayMessage(c, r.link)), "_blank", "noopener");
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(link); notify({ tone: "ok", text: "AutoPay link copied." }); } catch { notify({ tone: "error", text: link }); } };
+  return (
+    <div className="ad-sub-panel">
+      <p style={{ margin: "0 0 8px" }}><strong>AutoPay for the Paytoken plan</strong>: the owner approves once in their UPI app, and {c.plan_amount ? rupees(c.plan_amount) : "the plan price"} is charged every {c.billing_cycle === "yearly" ? "year" : "month"} by itself. Each charge is recorded here automatically (payment, invoice, plan date).</p>
+      <p style={{ margin: "0 0 12px" }}>Status: <AutopayChip c={c} />{c.autopay_note ? <span className="ad-muted"> · {c.autopay_note}</span> : null}</p>
+      {!cashfree && <p className="ad-notice tone-warn" style={{ margin: "0 0 10px" }}>Cashfree isn't connected yet (keys missing in Vercel), and Cashfree must switch on Subscriptions for your account.</p>}
+      <div className="ad-actions">
+        {!live && !waiting && <button className="ad-btn small success" disabled={busy || !cashfree || !c.plan_amount || !c.owner_phone} onClick={start}><Repeat size={14} /> Set up AutoPay &amp; send link</button>}
+        {waiting && link && c.owner_phone && <a className="ad-btn small whatsapp" href={waTo(c.owner_phone, autopayMessage(c, link))} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Send link again</a>}
+        {waiting && link && <button className="ad-btn small" onClick={copy}><Copy size={14} /> Copy link</button>}
+        {c.autopay_subscription_id && <button className="ad-btn small" disabled={busy} onClick={() => act({ action: "autopayRefresh" }, (x) => `AutoPay: ${x.label}`)}><RefreshCw size={14} /> Check status</button>}
+        {(live || waiting) && <button className="ad-btn small" disabled={busy} onClick={() => confirm(`Cancel AutoPay for ${c.name}? You'll need to collect the plan fee by hand again.`) && act({ action: "autopayCancel" }, () => "AutoPay cancelled.")}><XCircle size={14} /> Cancel AutoPay</button>}
+      </div>
+      {!c.plan_amount && <p className="ad-muted" style={{ margin: "8px 0 0" }}>Set the plan price first (Edit).</p>}
+      {!c.owner_phone && <p className="ad-muted" style={{ margin: "8px 0 0" }}>Add the owner's WhatsApp number first (Edit).</p>}
     </div>
   );
 }

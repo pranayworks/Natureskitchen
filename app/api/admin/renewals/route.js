@@ -12,13 +12,13 @@ export async function GET(req) {
   if (!(await isPlatformAdmin(req))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const today = indiaToday();
   const { data, error } = await selectCompat((c) => supabaseAdmin().from("shops").select(c).not("paid_until", "is", null).limit(5000),
-    "id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, slug, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by",
-    ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by"]);
+    "id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, slug, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, autopay_status",
+    ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "autopay_status"]);
   if (error) return NextResponse.json({ error: "Could not load" }, { status: 500 });
   return NextResponse.json({
     today,
     whatsappApi: !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
     contact: process.env.NEXT_PUBLIC_COMPANY_PHONE || "",
-    clients: renewalsDue(data || [], today),
+    clients: renewalsDue(data || [], today).filter((s) => !(s.autopay_status === "ACTIVE" && s.days_left >= 0)),
   });
 }
