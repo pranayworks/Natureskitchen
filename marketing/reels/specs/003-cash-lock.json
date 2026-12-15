@@ -1,0 +1,18 @@
+{
+  "id": "003-cash-lock",
+  "title": "Before vs after: tea handed over, cash forgotten → hand over stays locked until staff tap Cash received",
+  "scenes": [
+    { "type": "hook", "emoji": "💵", "main": "Tea ఇచ్చారు…\nCash మర్చిపోయారు!", "sub": "Rush లో ఇలా అవుతుందా?",
+      "voice": "Tea ఇచ్చేశారు, cash తీసుకోవడం మర్చిపోయారు! Rush లో ఇలా అవుతుందా అన్నా?" },
+    { "type": "phone", "screen": "menu-te.png", "main": "Cash order కూడా phone లోనే", "sub": "QR scan → Cash at counter",
+      "voice": "Paytoken లో cash customer కూడా, phone లోనే order చేస్తాడు." },
+    { "type": "list", "bg": "cream", "main": "Cash order Lock 🔒", "items": ["⏳ Order screen లో wait", "💵 Staff cash తీసుకోవాలి", "👆 \"Cash received\" నొక్కాలి"],
+      "voice": "Staff cash తీసుకుని, Cash received నొక్కేదాకా, order lock లోనే ఉంటుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Cash వచ్చాకే\nHand over ✓", "sub": "ముందు cash, తర్వాత tea", "sfx": "ding",
+      "voice": "Cash వచ్చాకే hand over! ముందు cash, తర్వాత tea." },
+    { "type": "cta", "main": "Cash ఎక్కువ వచ్చే\nshop అన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Cash ఎక్కువ వచ్చే shop అన్న కి, ఈ video send చేయండి!" }
+  ],
+  "caption": "Tea ఇచ్చేశారు… cash తీసుకోవడం మర్చిపోయారు! 💵😅\nPaytoken లో cash order lock 🔒: staff \"Cash received\" నొక్కాకే hand over అవుతుంది.\n\nమీ shop లో ఏది ఎక్కువ: Cash లేదా UPI? Comment చేయండి 👇\nCash ఎక్కువ వచ్చే shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #CashOrder #TeaStall #ChaiShop #Hyderabad #SmallBusiness #ShopOwner #UPI #TeluguReels #Telangana"
+}
