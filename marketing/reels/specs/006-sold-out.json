@@ -1,0 +1,19 @@
+{
+  "id": "006-sold-out",
+  "title": "Before vs after: item finished, one tap hides it (sold out button)",
+  "scenes": [
+    { "type": "hook", "emoji": "😬", "main": "Pay చేశాక\n\"Samosa లేదు\"?", "sub": "Before vs After 👇",
+      "voice": "అన్నా! Customer pay చేశాక, samosa అయిపోయింది అంటే? Refund గొడవ!" },
+    { "type": "phone", "screen": "menu-te.png", "main": "After: ఒక్క tap = Sold out", "sub": "Menu లో కనిపించదు",
+      "voice": "Paytoken లో ఒక్క tap చేస్తే, ఆ item menu లో కనిపించదు." },
+    { "type": "phone", "screen": "token-te.png", "main": "ఉన్నవే order → Token #", "sub": "UPI paid ✓", "sfx": "ding",
+      "voice": "Customer ఉన్నవే order చేసి pay చేస్తాడు. Token వస్తుంది!" },
+    { "type": "list", "bg": "cream", "main": "Before vs After",
+      "items": ["❌ Pay తర్వాత \"లేదు\"", "❌ Refund గొడవ", "✅ ఒక్క tap, Sold out", "✅ Stock వస్తే మళ్ళీ ON"],
+      "voice": "Stock మళ్ళీ వస్తే, ఇంకో tap. Item మళ్ళీ menu లో!" },
+    { "type": "cta", "main": "మీకు తెలిసిన shop\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Pay చేశాక \"samosa లేదు అన్నా\" అంటే refund గొడవ 😬\nPaytoken లో ఒక్క tap తో item Sold out, menu లో కనిపించదు. Stock వస్తే మళ్ళీ ON.\n\nమీ shop లో ఏ item అందరికంటే ముందు అయిపోతుంది? Comment చేయండి 👇\nమీకు తెలిసిన shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana #StreetFood #Samosa"
+}
