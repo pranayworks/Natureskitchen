@@ -1,0 +1,19 @@
+{
+  "id": "007-whatsapp-summary",
+  "title": "Night-time scene: 11 pm, still doing accounts? Today's summary comes on WhatsApp (Busy plan)",
+  "scenes": [
+    { "type": "hook", "bg": "dark", "emoji": "🌙", "main": "రాత్రి 11 గంటలు…\nఇంకా లెక్కలా?", "sub": "Shop owners, ఒక్క నిమిషం 👇",
+      "voice": "Shop owners! రాత్రి పదకొండు అయ్యింది, ఇంకా notebook లో లెక్కలు వేస్తున్నారా?" },
+    { "type": "phone", "screen": "token-te.png", "main": "ప్రతి paid order\nauto గా లెక్కలోకి ✓", "sub": "UPI paid → Token #", "sfx": "ding",
+      "voice": "Paytoken లో ప్రతి paid order, token తో పాటే లెక్కలో పడుతుంది." },
+    { "type": "phone", "screen": "report-phone.png", "screen2": "insights-phone.png", "main": "రాత్రి WhatsApp కి\nఈ రోజు summary 📲", "sub": "Busy plan లో",
+      "voice": "రాత్రి shop మూసాక, ఈ రోజు summary మీ WhatsApp కి వస్తుంది." },
+    { "type": "list", "bg": "cream", "main": "WhatsApp లో ఏం వస్తుంది?",
+      "items": ["💰 ఈ రోజు money", "🧾 Orders ఎన్ని", "🏆 Top item", "⏰ Busiest hour", "📈 నిన్నటితో compare"],
+      "voice": "Money, orders, top item, busy hour, నిన్నటితో compare. App open చేయక్కర్లేదు!" },
+    { "type": "cta", "main": "రోజూ లెక్కలు వేసే\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "రోజూ లెక్కలు వేసే shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "రాత్రి 11 కి ఇంకా notebook లెక్కలా? 😩\nPaytoken Busy plan లో: ప్రతి రాత్రి ఈ రోజు money, orders, top item, busiest hour మీ WhatsApp కి వస్తాయి.\n\nమీరు shop లెక్కలు రాత్రి చూస్తారా, ఉదయం చూస్తారా? Comment చేయండి 👇\nరోజూ లెక్కలు వేసే shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #ShopOwner #TeaStall #ChaiShop #Hyderabad #SmallBusiness #WhatsApp #UPI #TeluguReels #Telangana #BusinessTips"
+}
