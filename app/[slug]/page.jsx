@@ -5,7 +5,7 @@ import { validSlug } from "@/lib/slug";
 export const dynamic = "force-dynamic";
 
 // Short shop links: /ravi-tea opens that shop's menu.
-export default async function ShortLink({ params }) {
+export default async function ShortLink({ params, searchParams }) {
   const { slug } = await params;
   const s = String(slug || "").toLowerCase();
   if (!validSlug(s)) notFound();
@@ -15,5 +15,7 @@ export default async function ShortLink({ params }) {
     id = data?.id || null;
   } catch { /* fall through to not found */ }
   if (!id) notFound();
-  redirect(`/s/${id}`);
+  // Table QR codes: /ravi-tea?t=5 keeps the table number.
+  const t = Number((await searchParams)?.t);
+  redirect(Number.isInteger(t) && t >= 1 && t <= 100 ? `/s/${id}?t=${t}` : `/s/${id}`);
 }

@@ -8,6 +8,7 @@ import { useLang } from "@/lib/i18n";
 import LangToggle from "@/components/customer/LangToggle";
 import LiveClock from "@/components/customer/LiveClock";
 import Feedback from "@/components/customer/Feedback";
+import { slotLabel } from "@/lib/schedule";
 
 // Buzz and chime once when the order becomes ready.
 function announceReady() {
@@ -90,7 +91,13 @@ function TokenView({ orderId }) {
         <>
           <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>{t.yourToken}</p>
           <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>
-          <p style={{ margin: "6px 0 0" }}>{t.showToken}</p>
+          <p style={{ margin: "6px 0 0" }}>{o.table ? t.tableServe : t.showToken}</p>
+          {(o.table || o.pickupAt) && (
+            <div className="token-tags">
+              {o.table && <span className="token-tag">🍽️ {t.table(o.table)}</span>}
+              {o.pickupAt && <span className="token-tag">⏰ {t.readyAt(slotLabel(o.pickupAt))}</span>}
+            </div>
+          )}
           {o.status === "paid" && <LiveClock label={t.live} locale={t.locale} ariaLabel={t.liveTime} />}
         </>
       ) : (
@@ -118,7 +125,9 @@ function TokenView({ orderId }) {
               <div className="eta-bar"><span style={{ width: `${Math.max(8, 100 - Math.min(o.etaMin, 15) * 6)}%` }} /></div>
             </div>
           )}
-          <p style={{ fontWeight: 700, fontSize: 18, margin: "8px 0 0" }}>{t.ahead(o.ahead)}</p>
+          {o.pickupAt && new Date(o.pickupAt).getTime() - Date.now() > 20 * 60000
+            ? <p style={{ fontWeight: 700, fontSize: 18, margin: "8px 0 0" }}>⏰ {t.laterNote(slotLabel(o.pickupAt))}</p>
+            : <p style={{ fontWeight: 700, fontSize: 18, margin: "8px 0 0" }}>{t.ahead(o.ahead)}</p>}
           {o.etaMin && <p className="muted" style={{ fontSize: 12, margin: "2px 0 0" }}>{t.etaNote}</p>}
         </div>
       )}

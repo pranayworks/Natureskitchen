@@ -14,7 +14,7 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features", ["allow_cash", "features"]);
+    "id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count", ["allow_cash", "features", "table_count"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
   if (!shop) return NextResponse.json({ error: "Shop not found" }, { status: 404 });

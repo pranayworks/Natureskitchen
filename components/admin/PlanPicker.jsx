@@ -21,6 +21,7 @@ export default function PlanPicker({ value, onChange, plans = [] }) {
       features: p ? (p.unlocks || []) : features,
     });
   };
+  const customised = !!plan && (plan.unlocks || []).join() !== features.join();
   const toggle = (k) => onChange({ ...value, features: features.includes(k) ? features.filter((x) => x !== k) : FEATURE_KEYS.filter((x) => x === k || features.includes(x)) });
   return (
     <>
@@ -43,14 +44,16 @@ export default function PlanPicker({ value, onChange, plans = [] }) {
         <input inputMode="numeric" value={value.planAmount} onChange={(e) => onChange({ ...value, planAmount: e.target.value.replace(/\D/g, "") })} placeholder={plan ? "Set in Plans & pricing, or type here" : ""} />
       </label>
       <div className="full ad-feature-box">
-        <span className="ad-muted" style={{ fontSize: 13 }}>{plan ? `What ${plan.name} turns on (change it in Plans & pricing):` : "Custom plan: tick what this shop gets."}</span>
+        <span className="ad-muted" style={{ fontSize: 13 }}>
+          {plan ? `Features for this shop. Ticked = what ${plan.name} includes; tick or untick to give this shop more or less.` : "Custom plan: tick what this shop gets."}
+          {plan && customised && <strong> Changed from the plan.</strong>}
+        </span>
         <div className="ad-feature-list">
           <span className="on">✓ Core: QR menu, UPI &amp; cash orders, tokens, KOT screen, daily report</span>
-          {FEATURE_KEYS.map((k) => plan ? (
-            <span key={k} className={features.includes(k) ? "on" : "off"}>{features.includes(k) ? "✓" : "🔒"} {FEATURES[k].label}</span>
-          ) : (
+          {FEATURE_KEYS.map((k) => (
             <label key={k} className="check"><input type="checkbox" checked={features.includes(k)} onChange={() => toggle(k)} /> {FEATURES[k].label}</label>
           ))}
+          {plan && customised && <button type="button" className="ad-btn small" onClick={() => onChange({ ...value, features: plan.unlocks || [] })}>Reset to {plan.name}&apos;s features</button>}
         </div>
       </div>
     </>

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { hasFeature } from "@/lib/features";
 
 export default function ShopTabs({ shop }) {
   const path = usePathname();
@@ -8,6 +9,7 @@ export default function ShopTabs({ shop }) {
     ["kot", "KOT screen"],
     ["menu", "Menu"],
     ["qr", "Shop QR"],
+    ...(hasFeature(shop, "tables") ? [["tables", "Tables"]] : []),
     ["report", "Sales report"],
   ];
   return (

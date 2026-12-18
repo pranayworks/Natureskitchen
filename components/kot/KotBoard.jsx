@@ -9,6 +9,8 @@ import KotTicket from "@/components/kot/KotTicket";
 import KotSlip from "@/components/kot/KotSlip";
 import NewOrderAlert from "@/components/kot/NewOrderAlert";
 import SoldOutPanel from "@/components/kot/SoldOutPanel";
+import WaiterCalls from "@/components/kot/WaiterCalls";
+import { isUpcoming } from "@/lib/schedule";
 
 export default function KotBoard({ shop }) {
   const [orders, setOrders] = useState([]);
@@ -19,7 +21,7 @@ export default function KotBoard({ shop }) {
   const load = useCallback(async () => {
     const { data } = await selectCompat((c) => supabaseBrowser().from("orders").select(c)
       .eq("shop_id", shop.id).eq("day", indiaToday()).in("status", ["paid", "handed_over"]).order("token"),
-      "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at", ["cash_received_at"]);
+      "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at", ["cash_received_at", "table_no", "pickup_at"]);
     const list = data || [];
     // Orders already on screen when the KOT opens don't ring; only ones that arrive after.
     const fresh = seen.current ? list.filter((o) => o.status === "paid" && !seen.current.has(o.id)) : [];
@@ -45,14 +47,18 @@ export default function KotBoard({ shop }) {
     setTimeout(() => window.print(), 60);
   };
 
-  const pending = orders.filter((o) => o.status === "paid");
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(id); }, []); // later orders move up on time
+  const pending = orders.filter((o) => o.status === "paid" && !isUpcoming(o));
+  const upcoming = orders.filter((o) => o.status === "paid" && isUpcoming(o)).sort((a, b) => new Date(a.pickup_at) - new Date(b.pickup_at));
   const done = orders.filter((o) => o.status === "handed_over");
-  const stats = [["Pending", pending.length], ["Handed over today", done.length], ["Paid today", rupees(orders.reduce((s, o) => s + o.amount, 0))]];
+  const stats = [["Pending", pending.length], ...(upcoming.length ? [["For later today", upcoming.length]] : []), ["Handed over today", done.length], ["Paid today", rupees(orders.reduce((s, o) => s + o.amount, 0))]];
 
   return (
     <>
       <div className="no-print">
         <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
+        {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
         <TokenMatch shopId={shop.id} onDone={load} />
         <SoldOutPanel shopId={shop.id} />
         <div className="row" style={{ gap: 32, margin: "8px 0 18px" }}>
@@ -64,6 +70,13 @@ export default function KotBoard({ shop }) {
           <p className="card muted">No pending orders. Paid orders appear here with their token number.</p>
         ) : (
           <div className="grid">{pending.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={hasFeature(shop, "print") ? print : null} onDone={load} />)}</div>
+        )}
+        {upcoming.length > 0 && (
+          <>
+            <h3 style={{ margin: "28px 0 4px" }}>⏰ For later today</h3>
+            <p className="muted" style={{ margin: "0 0 10px", fontSize: 14 }}>Already paid. Each one moves up to the list above 20 minutes before its time.</p>
+            <div className="grid">{upcoming.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={hasFeature(shop, "print") ? print : null} onDone={load} />)}</div>
+          </>
         )}
         <h3 style={{ margin: "28px 0 8px" }}>Handed over today</h3>
         <div className="row" style={{ gap: 6 }}>

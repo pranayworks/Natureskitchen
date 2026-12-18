@@ -7,7 +7,7 @@ import { logActivity } from "@/lib/activity";
 import { getPlans } from "@/lib/plansData";
 import { cleanPlan } from "@/lib/plans";
 import { writeCompat } from "@/lib/dbCompat";
-import { FEATURES } from "@/lib/features";
+import { FEATURES, cleanFeatures } from "@/lib/features";
 
 const featureNames = (list) => (list || []).map((k) => FEATURES[k]?.label.split(" (")[0] || k).join(", ") || "core only";
 
@@ -57,9 +57,16 @@ export async function POST(req) {
     const unlocksChanged = Array.isArray(cur.unlocks) && cur.unlocks.join() !== plan.unlocks.join();
     let shopsUpdated = 0;
     if (unlocksChanged) {
-      const { data: onPlan } = await db.from("shops").select("id").eq("plan_key", cur.key);
-      shopsUpdated = (onPlan || []).length;
-      if (shopsUpdated) await db.from("shops").update({ features: plan.unlocks }).eq("plan_key", cur.key);
+      // Features added to the plan are added to its shops, removed ones are removed; extras ticked for one shop stay.
+      const added = plan.unlocks.filter((k) => !cur.unlocks.includes(k));
+      const removed = cur.unlocks.filter((k) => !plan.unlocks.includes(k));
+      const { data: onPlan } = await db.from("shops").select("id, features").eq("plan_key", cur.key);
+      for (const sh of onPlan || []) {
+        const had = Array.isArray(sh.features) ? sh.features : cur.unlocks;
+        const next = cleanFeatures([...had.filter((k) => !removed.includes(k)), ...added]);
+        await db.from("shops").update({ features: next }).eq("id", sh.id);
+        shopsUpdated += 1;
+      }
     }
     const changes = [
       cur.monthly_price !== plan.monthly_price && `monthly ${money(cur.monthly_price)} → ${money(plan.monthly_price)}`,

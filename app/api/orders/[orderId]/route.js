@@ -9,7 +9,7 @@ import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, shops(name, google_review_url)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, shops(name, google_review_url)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -18,7 +18,7 @@ export async function GET(req, { params }) {
   if (!isUuid(orderId) || !code || code.length > 64) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const db = supabaseAdmin();
-  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at"]);
+  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at"]);
   let { data: order } = await load();
   if (!order || !safeEqual(order.access_code, code)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -33,7 +33,8 @@ export async function GET(req, { params }) {
   // How many paid orders before this one are still being prepared.
   let ahead = 0;
   let etaMin = null;
-  if (order.status === "paid" && order.token && !order.ready_at) {
+  const later = order.pickup_at && new Date(order.pickup_at).getTime() - Date.now() > 20 * 60000;
+  if (order.status === "paid" && order.token && !order.ready_at && !later) {
     const { count } = await db
       .from("orders")
       .select("id", { count: "exact", head: true })
@@ -76,5 +77,7 @@ export async function GET(req, { params }) {
     cashDue: order.payment_mode === "cash" && order.status === "paid" && !order.cash_received_at,
     canRate: paid && !order.feedback,
     feedback: order.feedback || "",
+    table: order.table_no || null,
+    pickupAt: order.pickup_at || null,
   });
 }

@@ -4,11 +4,13 @@ import Sheet from "@/components/customer/Sheet";
 import { rupees } from "@/lib/format";
 import Upsell from "@/components/customer/Upsell";
 import { errorText } from "@/lib/i18n";
+import { hasFeature } from "@/lib/features";
+import { pickupSlots, slotLabel } from "@/lib/schedule";
 
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
 // Cart preview: change quantities, remove items, then pay.
-export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut }) {
+export default function CartSheet({ shop, table = null, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phone, setPhone] = useState("");
@@ -17,6 +19,18 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
   const payCash = cashAllowed && method === "cash";
   const needsPhone = shop.payment_mode === "cashfree" && !payCash;
   const total = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
+  // Order for later (some plans): pick a time later today. Not for table orders: those are eaten now.
+  const canLater = !table && hasFeature(shop, "schedule");
+  const [when, setWhen] = useState("now"); // "now" | "later"
+  const [slots, setSlots] = useState([]);
+  const [slot, setSlot] = useState("");
+  useEffect(() => {
+    if (!canLater) return;
+    const list = pickupSlots(shop).map((d) => d.toISOString());
+    setSlots(list);
+    setSlot((s) => (list.includes(s) ? s : list[0] || ""));
+  }, [canLater, shop, when]);
+  const later = canLater && when === "later" && !!slot;
 
   useEffect(() => {
     try { setPhone(localStorage.getItem("nk_phone") || ""); } catch {}
@@ -35,6 +49,8 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
           shopId: shop.id,
           pay: payCash ? "cash" : "upi",
           phone: needsPhone ? phone : undefined,
+          table: table || undefined,
+          pickupAt: later ? slot : undefined,
           lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes })),
         }),
       });
@@ -91,6 +107,23 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 20, margin: "14px 0 6px" }}>
         <span>{t.total}</span><span>{rupees(total)}</span>
       </div>
+      {canLater && (
+        <fieldset className="when-choice" disabled={busy}>
+          <legend>{t.whenReady}</legend>
+          <div className="row">
+            <button type="button" className={when === "now" ? "btn-ok" : "btn-soft"} aria-pressed={when === "now"} onClick={() => setWhen("now")}>{t.now}</button>
+            <button type="button" className={when === "later" ? "btn-ok" : "btn-soft"} aria-pressed={when === "later"} onClick={() => setWhen("later")} disabled={!slots.length}>⏰ {t.later}</button>
+          </div>
+          {when === "later" && slots.length > 0 && (
+            <label style={{ fontSize: 14, fontWeight: 600 }}>{t.pickTime}
+              <select value={slot} onChange={(e) => setSlot(e.target.value)} style={{ marginTop: 4 }}>
+                {slots.map((s) => <option key={s} value={s}>{slotLabel(s)}</option>)}
+              </select>
+            </label>
+          )}
+          {!slots.length && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t.noSlots}</p>}
+        </fieldset>
+      )}
       {cashAllowed && (
         <fieldset className="pay-choice" disabled={busy}>
           <legend>{t.payHow}</legend>
@@ -112,7 +145,7 @@ export default function CartSheet({ shop, lines, t, noteLabel, onChange, onClose
             style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />
         </label>
       )}
-      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{payCash ? t.cashNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</p>
+      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</p>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">
         <button className="btn-soft" onClick={onClose} disabled={busy}>{t.addMore}</button>

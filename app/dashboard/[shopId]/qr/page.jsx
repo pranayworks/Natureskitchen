@@ -2,6 +2,7 @@
 import { use, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import ShopFrame from "@/components/owner/ShopFrame";
+import { hasFeature } from "@/lib/features";
 
 function QrPoster({ shop }) {
   const [url, setUrl] = useState("");
@@ -39,6 +40,11 @@ function QrPoster({ shop }) {
           <li>At the counter, type the token the customer shows. If it matches, hand over.</li>
         </ol>
         <div className="card" style={{ wordBreak: "break-all", fontSize: 14 }}>{url}</div>
+        {hasFeature(shop, "tables") && (
+          <a className="card" href={`/dashboard/${shop.id}/tables`} style={{ textDecoration: "none" }}>
+            🍽️ <strong>Have tables?</strong> Make one QR per table, so orders show the table number and customers can call a waiter. →
+          </a>
+        )}
         <div className="row">
           <a className="btn btn-red" href={`/poster/${shop.slug || shop.id}`} target="_blank" rel="noreferrer">🎟️ Print the counter poster (A4)</a>
           <button className="btn-soft" onClick={() => window.print()}>Print this simple QR</button>

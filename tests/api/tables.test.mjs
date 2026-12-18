@@ -1,0 +1,114 @@
+// Table ordering, Call waiter, order for later, and per-shop feature ticks.
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { db, resetDb, fakeUsers, missingCols } from "./fakeDb.mjs";
+
+process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key-1234567890";
+process.env.PLATFORM_ADMIN_IDS = "admin-id-1";
+const orders = await import("../../app/api/orders/route.js");
+const orderGet = await import("../../app/api/orders/[orderId]/route.js");
+const waiter = await import("../../app/api/shops/[shopId]/waiter/route.js");
+const menu = await import("../../app/api/shops/[shopId]/menu/route.js");
+const clients = await import("../../app/api/admin/clients/route.js");
+const plansApi = await import("../../app/api/admin/plans/route.js");
+const { pickupSlots } = await import("../../lib/schedule.js");
+
+const SHOP = "22222222-3333-4444-8555-666666666666";
+let ip = 10;
+beforeEach(() => {
+  resetDb();
+  ip += 1;
+  fakeUsers["admin-token"] = { id: "admin-id-1", email: "team@paytoken.test" };
+  db.shops.push({ id: SHOP, name: "Ravi Hotel", owner_id: "o1", accepting_orders: true, payment_mode: "test", suspended: false, allow_cash: true,
+    features: ["tables", "schedule"], table_count: 6, opens_at: null, closes_at: null, closed_days: [] });
+  db.menu_items.push({ id: "idli", shop_id: SHOP, name: "Idli", category: "Tiffin", price: 40, available: true, counter_only: false });
+  db.plans.push({ id: "aaaaaaaa-1111-4111-8111-000000000002", key: "busy", name: "Busy shop", monthly_price: 499, unlocks: ["options", "print"], active: true, show_on_website: true, sort: 2 });
+});
+const place = (body, who = ip) => orders.POST(new Request("https://x.test/api/orders", {
+  method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": `10.9.0.${who}` },
+  body: JSON.stringify({ shopId: SHOP, lines: [{ itemId: "idli", qty: 2 }], ...body }),
+})).then(async (r) => ({ status: r.status, json: await r.json() }));
+const call = (body, who = ip) => waiter.POST(new Request(`https://x.test/api/shops/${SHOP}/waiter`, {
+  method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": `10.8.0.${who}` }, body: JSON.stringify(body),
+}), { params: Promise.resolve({ shopId: SHOP }) }).then(async (r) => ({ status: r.status, json: await r.json() }));
+const admin = (mod, body) => mod.POST(new Request("https://x.test/api/admin", {
+  method: "POST", headers: { "content-type": "application/json", authorization: "Bearer admin-token" }, body: JSON.stringify(body),
+})).then(async (r) => ({ status: r.status, json: await r.json() }));
+
+test("a table QR order carries its table number to the KOT and the customer's token page", async () => {
+  const r = await place({ table: 4 });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(db.orders.at(-1).table_no, 4);
+  const g = await orderGet.GET(new Request(`https://x.test/api/orders/${r.json.orderId}?c=${r.json.code}`), { params: Promise.resolve({ orderId: r.json.orderId }) });
+  assert.equal((await g.json()).table, 4);
+  const cash = await place({ table: 2, pay: "cash" }, ip + 50);
+  assert.equal(cash.status, 200);
+  assert.equal(db.orders.at(-1).table_no, 2, "cash orders keep the table too");
+});
+
+test("a table the shop doesn't have is refused; without the feature the order is a normal counter order", async () => {
+  assert.equal((await place({ table: 9 })).json.code, "badTable");
+  assert.equal((await place({ table: "1; drop" })).json.code, "badTable");
+  db.shops[0].features = [];
+  const r = await place({ table: 3 });
+  assert.equal(r.status, 200);
+  assert.equal(db.orders.at(-1).table_no, undefined);
+});
+
+test("menu tells the phone how many tables the shop has", async () => {
+  const m = await (await menu.GET(new Request(`https://x.test/api/shops/${SHOP}/menu`), { params: Promise.resolve({ shopId: SHOP }) })).json();
+  assert.equal(m.shop.table_count, 6);
+});
+
+test("Call waiter: rings once per table and reason, is limited per phone, and only for real tables", async () => {
+  assert.equal((await call({ table: 3, reason: "water" })).status, 200);
+  assert.equal(db.waiter_calls.length, 1);
+  assert.equal(db.waiter_calls[0].table_no, 3);
+  assert.equal(db.waiter_calls[0].reason, "water");
+  const again = await call({ table: 3, reason: "water" });
+  assert.equal(again.json.again, true);
+  assert.equal(db.waiter_calls.length, 1, "a second tap within 2 minutes doesn't ring again");
+  assert.equal((await call({ table: 3, reason: "bill" })).status, 200);
+  assert.equal((await call({ table: 3, reason: "hack" })).status, 200, "unknown reason becomes 'waiter'");
+  assert.equal(db.waiter_calls.at(-1).reason, "waiter");
+  assert.equal((await call({ table: 7 })).json.code, "badTable");
+  assert.equal((await call({ table: 0 })).status, 400);
+  for (const [table, reason] of [[1, "water"], [2, "water"], [4, "water"], [5, "water"], [6, "water"], [1, "bill"]]) {
+    assert.equal((await call({ table, reason }, 200)).status, 200);
+  }
+  assert.equal((await call({ table: 2, reason: "bill" }, 200)).json.code, "tooMany", "one phone: at most 6 calls in 10 minutes");
+  db.shops[0].features = ["schedule"];
+  assert.equal((await call({ table: 1 })).json.code, "badTable", "no calls without table ordering");
+});
+
+test("order for later: a valid time is saved; bad times and shops without the feature are refused", async () => {
+  const slot = pickupSlots(db.shops[0])[1].toISOString();
+  const r = await place({ pickupAt: slot });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(db.orders.at(-1).pickup_at, slot);
+  const g = await orderGet.GET(new Request(`https://x.test/api/orders/${r.json.orderId}?c=${r.json.code}`), { params: Promise.resolve({ orderId: r.json.orderId }) });
+  assert.equal((await g.json()).pickupAt, slot);
+  assert.equal((await place({ pickupAt: new Date(Date.now() + 2 * 60000).toISOString() })).json.code, "badTime");
+  assert.equal((await place({ pickupAt: "tomorrow" })).json.code, "badTime");
+  db.shops[0].features = ["tables"];
+  assert.equal((await place({ pickupAt: slot })).json.code, "noSchedule");
+});
+
+test("before the database update, table and later orders still go through as normal orders", async () => {
+  missingCols.add("table_no"); missingCols.add("pickup_at"); missingCols.add("table_count");
+  db.shops[0].features = null;
+  const r = await place({ table: 2 });
+  assert.equal(r.status, 400, "no tables known yet, so a table QR can't be trusted");
+  const ok = await place({});
+  assert.equal(ok.status, 200);
+});
+
+test("admin: tick extra features for one shop on a plan; plan changes keep those extras", async () => {
+  const r = await admin(clients, { action: "create", shopName: "Kumar Tiffins", ownerEmail: "kumar@example.com", ownerPhone: "9876543210", planKey: "busy", planName: "Busy", features: ["options", "print", "tables"] });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const shop = db.shops.at(-1);
+  assert.deepEqual(shop.features, ["options", "print", "tables"]);
+  const u = await admin(plansApi, { action: "update", id: "aaaaaaaa-1111-4111-8111-000000000002", plan: { name: "Busy shop", monthly_price: 499, unlocks: ["options", "schedule"] } });
+  assert.equal(u.status, 200, JSON.stringify(u.json));
+  assert.deepEqual(shop.features, ["options", "tables", "schedule"], "print removed (plan), schedule added (plan), tables kept (shop extra)");
+});

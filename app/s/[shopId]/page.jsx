@@ -10,6 +10,7 @@ import ItemCard from "@/components/customer/ItemCard";
 import CartBar from "@/components/customer/CartBar";
 import CartSheet from "@/components/customer/CartSheet";
 import CustomizeSheet from "@/components/customer/CustomizeSheet";
+import TableBar from "@/components/customer/TableBar";
 import UsualBanner from "@/components/customer/UsualBanner";
 import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
@@ -29,6 +30,24 @@ export default function CustomerMenu({ params }) {
   const [cartOpen, setCartOpen] = useState(false);
   const [usual, setUsual] = useState([]);
   const [query, setQuery] = useState("");
+  const [tableParam, setTableParam] = useState(null);
+
+  // Table QR codes open /s/<shop>?t=5. The number is remembered for 3 hours, so "Order more" keeps the table.
+  useEffect(() => {
+    const key = `pt_table_${shopId}`;
+    const n = Number(new URLSearchParams(window.location.search).get("t"));
+    try {
+      if (Number.isInteger(n) && n >= 1 && n <= 100) {
+        sessionStorage.setItem(key, JSON.stringify({ n, at: Date.now() }));
+        setTableParam(n);
+      } else {
+        const saved = JSON.parse(sessionStorage.getItem(key) || "null");
+        if (saved && Date.now() - saved.at < 3 * 3600000) setTableParam(saved.n);
+      }
+    } catch {
+      if (Number.isInteger(n) && n >= 1 && n <= 100) setTableParam(n);
+    }
+  }, [shopId]);
 
   useEffect(() => {
     fetch(`/api/shops/${shopId}/menu`)
@@ -118,6 +137,8 @@ export default function CustomerMenu({ params }) {
   const shown = query.trim() ? searchItems(items, query) : items.filter((i) => cat === "All" || i.category === cat);
   const removeSoldOut = (ids) => setCart((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => !ids.includes(v.itemId))));
   const cats = ["All", ...new Set(items.map((i) => i.category))];
+  // Only a table this shop really has (and only on plans with table ordering).
+  const table = tableParam && hasFeature(shop, "tables") && tableParam <= Number(shop.table_count || 0) ? tableParam : null;
 
   // Cart suggestion: the owner's chosen item, or else the cheapest snack not already in the cart.
   const inCart = new Set(lines.map((l) => l.item.id));
@@ -146,6 +167,7 @@ export default function CustomerMenu({ params }) {
         </div>
       </header>
       {shop.payment_mode === "test" && <div className="banner">{t.testMode}</div>}
+      {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {hours && !hours.open ? (
           <div className="card closed-card" role="status">
@@ -202,7 +224,7 @@ export default function CustomerMenu({ params }) {
           onAdd={(notes, qty) => { addLine(customizing.id, notes, qty); setCustomizing(null); }} />
       )}
       {cartOpen && (
-        <CartSheet shop={shop} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
+        <CartSheet shop={shop} table={table} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
           onClose={() => setCartOpen(false)} onPaid={onPaid} onSoldOut={removeSoldOut}
           upsellItem={upsellItem} onAddUpsell={() => upsellItem && addLine(upsellItem.id, [], 1)} />
       )}

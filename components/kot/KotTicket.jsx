@@ -3,6 +3,7 @@ import { useState } from "react";
 import { indiaTime, rupees } from "@/lib/format";
 import { handOver } from "@/components/kot/TokenMatch";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { slotLabel } from "@/lib/schedule";
 
 // One order on the KOT screen.
 // Online orders: Ready -> Hand over.
@@ -41,6 +42,12 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           {indiaTime(order.paid_at)} · {cashDue ? `Cash ${rupees(order.amount)}` : cash ? `Cash paid ${rupees(order.amount)}` : `Paid ${rupees(order.amount)}`}
         </span>
       </div>
+      {(order.table_no || order.pickup_at) && (
+        <div className="row" style={{ gap: 8 }}>
+          {order.table_no && <span className="kot-table">🍽️ Table {order.table_no}</span>}
+          {order.pickup_at && <span className="kot-later">⏰ Ready by {slotLabel(order.pickup_at)}</span>}
+        </div>
+      )}
       {cashDue && (
         <div className="kot-cash" role="note">
           <strong>💵 CASH ORDER · collect {rupees(order.amount)}</strong>
@@ -67,7 +74,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
             💵 Cash received {rupees(order.amount)}
           </button>
         ) : (
-          <button className="btn-ok kot-main" disabled={busy} onClick={done}>Hand over #{order.token}</button>
+          <button className="btn-ok kot-main" disabled={busy} onClick={done}>{order.table_no ? `Served to Table ${order.table_no}` : `Hand over #${order.token}`}</button>
         )}
       </div>
     </div>

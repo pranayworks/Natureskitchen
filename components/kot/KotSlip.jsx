@@ -1,4 +1,5 @@
 import { indiaTime, rupees } from "@/lib/format";
+import { slotLabel } from "@/lib/schedule";
 
 // Printed on a 58mm thermal printer. Hidden on screen (see .slip in globals.css).
 export default function KotSlip({ order, shopName }) {
@@ -9,6 +10,8 @@ export default function KotSlip({ order, shopName }) {
       <div style={{ textAlign: "center", fontWeight: 700 }}>{shopName}</div>
       <div style={{ textAlign: "center" }}>KOT · {indiaTime(order.paid_at)}</div>
       <div style={{ textAlign: "center", fontSize: 28, fontWeight: 700, margin: "4px 0" }}>TOKEN {order.token}</div>
+      {order.table_no && <div style={{ textAlign: "center", fontSize: 22, fontWeight: 700 }}>TABLE {order.table_no}</div>}
+      {order.pickup_at && <div style={{ textAlign: "center", fontWeight: 700 }}>READY BY {slotLabel(order.pickup_at).toUpperCase()}</div>}
       <div style={{ borderTop: "1px dashed #000" }} />
       {order.items.map((i, idx) => (
         <div key={idx}>

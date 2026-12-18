@@ -33,7 +33,8 @@ async function planFeatures(planKey, features) {
     const { plans } = await getPlans();
     const plan = plans.find((p) => p.key === planKey && p.active !== false);
     if (!plan) return { error: "That plan doesn't exist any more. Pick another one." };
-    return { plan_key: plan.key, features: cleanFeatures(plan.unlocks || []) };
+    // The plan's features, unless the team ticked a different set for this one shop.
+    return { plan_key: plan.key, features: cleanFeatures(Array.isArray(features) ? features : plan.unlocks || []) };
   }
   return { plan_key: "", features: Array.isArray(features) ? cleanFeatures(features) : [...FEATURE_KEYS] };
 }

@@ -8,6 +8,7 @@ import { createPayment, phonepeConfigured } from "@/lib/phonepe";
 import { createCashfreeOrder, cashfreeConfigured } from "@/lib/cashfree";
 import { clientHash } from "@/lib/secure";
 import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
+import { checkPickup } from "@/lib/schedule";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features", ["allow_cash", "features"]);
+    "id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count", ["allow_cash", "features", "table_count"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -33,6 +34,22 @@ export async function POST(req) {
     const next = nextOpening(shop);
     return fail(`The shop is closed now.${next ? ` It opens ${next}.` : ""}`, 409, "closed", { next: nextOpeningParts(shop) });
   }
+
+  // Table service: the number comes from the table's own QR. Without the feature, the order is a normal counter order.
+  let tableNo = null;
+  if (body?.table !== undefined && body?.table !== null && hasFeature(shop, "tables")) {
+    const n = Number(body.table);
+    if (!Number.isInteger(n) || n < 1 || n > Number(shop.table_count || 0)) return fail("This table's QR code isn't set up. Please order at the counter.", 400, "badTable");
+    tableNo = n;
+  }
+  // Order for later: a time later today, on a 15-minute step, while the shop is open.
+  let pickupAt = null;
+  if (body?.pickupAt) {
+    if (!hasFeature(shop, "schedule")) return fail("This shop doesn't take orders for later. Please order for now.", 400, "noSchedule");
+    pickupAt = checkPickup(shop, body.pickupAt);
+    if (!pickupAt) return fail("That time isn't available any more. Please pick another time.", 400, "badTime");
+  }
+  const extra = { ...(tableNo ? { table_no: tableNo } : {}), ...(pickupAt ? { pickup_at: pickupAt.toISOString() } : {}) };
 
   const { data: menu } = await db.from("menu_items").select("id, name, category, price, available, counter_only").eq("shop_id", shopId);
   // Something sold out while the customer was choosing: tell them, never silently drop it.
@@ -61,11 +78,8 @@ export async function POST(req) {
       .eq("status", "paid")
       .is("cash_received_at", null);
     if ((open || 0) >= 3) return fail("You already have cash orders waiting. Please pay for them at the counter first.", 429, "cashLimit");
-    const { data: cashOrder, error: cashErr } = await db
-      .from("orders")
-      .insert({ shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client })
-      .select("id, access_code")
-      .single();
+    const { data: cashOrder, error: cashErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
+      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra }, ["table_no", "pickup_at"]);
     if (cashErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: cashOrder.id, p_mode: "cash", p_ref: "CASH" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
@@ -87,11 +101,8 @@ export async function POST(req) {
     .gte("created_at", since);
   if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429, "tooMany");
 
-  const { data: order, error } = await db
-    .from("orders")
-    .insert({ shop_id: shopId, items, amount, payment_mode: mode, client_hash: client })
-    .select("id, access_code")
-    .single();
+  const { data: order, error } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
+    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra }, ["table_no", "pickup_at"]);
   if (error) return fail("Could not create the order", 500, "failed");
 
   if (mode === "test") {

@@ -89,3 +89,29 @@ select pg_temp.chk('report: 30 orders today, ₹720, 60 cups of Tea',
 select pg_temp.chk('report: unpaid orders are not counted as sales',
   (select (r->'yesterday'->>'orders')::int = 0 from (select public.sales_report('aaaaaaaa-0000-0000-0000-000000000001', public.india_today()) r) x));
 reset role;
+
+-- 10. Table service: waiter calls and order columns
+reset role;
+insert into public.waiter_calls (id, shop_id, table_no, reason) values
+  ('cccccccc-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 3, 'water'),
+  ('cccccccc-0000-0000-0000-000000000002', 'bbbbbbbb-0000-0000-0000-000000000002', 1, 'bill');
+set role anon;
+select pg_temp.chk('customers (anon) can''t read waiter calls', (select count(*) = 0 from public.waiter_calls));
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111',false) \gset
+select pg_temp.chk('owner A sees only shop A''s calls', (select count(*) = 1 and min(table_no) = 3 from public.waiter_calls));
+insert into public.waiter_calls (shop_id, table_no) values ('aaaaaaaa-0000-0000-0000-000000000001', 5);
+select public.attend_waiter_call('cccccccc-0000-0000-0000-000000000002');
+reset role;
+select pg_temp.chk('owner A can''t close shop B''s call', (select attended_at is null from public.waiter_calls where id = 'cccccccc-0000-0000-0000-000000000002'));
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111',false) \gset
+select pg_temp.chk('owner A closes their own call', (select (public.attend_waiter_call('cccccccc-0000-0000-0000-000000000001')->>'ok')::boolean));
+reset role;
+select pg_temp.chk('…and it is marked attended', (select attended_at is not null from public.waiter_calls where id = 'cccccccc-0000-0000-0000-000000000001'));
+select pg_temp.chk('only 2 calls exist (no fake insert)', (select count(*) = 2 from public.waiter_calls));
+update public.orders set table_no = 200 where id = '00000000-0000-0000-0000-000000000001';
+select pg_temp.chk('table number above 100 is refused', (select table_no is null from public.orders where id = '00000000-0000-0000-0000-000000000001'));
+update public.shops set table_count = 500 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.chk('more than 100 tables is refused', (select table_count = 0 from public.shops where id = 'aaaaaaaa-0000-0000-0000-000000000001'));
