@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyCashfreeSignature, shopIdFromSubscription } from "@/lib/cashfree";
 import { recordAutopayCharge, autopayLabel } from "@/lib/autopay";
 import { logActivity } from "@/lib/activity";
+import { teamEmail, sendTeamEmail } from "@/lib/teamEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,17 @@ export async function POST(req) {
       const status = String(s.subscription_status || "");
       if (status) {
         await set({ autopay_status: status, ...(s.next_schedule_date ? { autopay_next_date: String(s.next_schedule_date).slice(0, 10) } : {}) });
-        if (status !== shop.autopay_status) await logActivity(db, null, { action: "AutoPay status", type: "client", id: shop.id, name: shop.name, details: autopayLabel(status) });
+        if (status !== shop.autopay_status) {
+          await logActivity(db, null, { action: "AutoPay status", type: "client", id: shop.id, name: shop.name, details: autopayLabel(status) });
+          if (["CUSTOMER_CANCELLED", "CUSTOMER_PAUSED", "ON_HOLD", "CANCELLED", "EXPIRED"].includes(status)) {
+            await sendTeamEmail({
+              subject: `⚠️ ${shop.name}: AutoPay ${autopayLabel(status).toLowerCase()}`,
+              html: teamEmail({ title: `${shop.name}: AutoPay ${autopayLabel(status).toLowerCase()}`, tone: "bad", shopId: shop.id,
+                lines: ["Their monthly fee will not be charged automatically any more.", "Call them, collect the fee another way, or pause their service if it isn't paid."] }),
+              key: `ap-status-${shop.id}-${status}-${String(s.next_schedule_date || "").slice(0, 10)}`,
+            });
+          }
+        }
       }
     } else if (type === "SUBSCRIPTION_AUTH_STATUS") {
       const ok = String(d.payment_status || "") === "SUCCESS";
@@ -46,11 +57,26 @@ export async function POST(req) {
       await logActivity(db, null, { action: ok ? "AutoPay approved" : "AutoPay approval failed", type: "client", id: shop.id, name: shop.name, details: ok ? "Owner approved AutoPay in their UPI app" : String(d.failure_details?.failure_reason || "") });
     } else if (type === "SUBSCRIPTION_PAYMENT_SUCCESS" && String(d.payment_type || "CHARGE") === "CHARGE") {
       const amount = Math.round(Number(d.payment_amount || shop.autopay_amount || 0));
-      if (amount > 0) await recordAutopayCharge(db, shop, { amount, ref: `cf_${d.cf_payment_id || d.payment_id || ""}` });
+      if (amount > 0) {
+        const ref = `cf_${d.cf_payment_id || d.payment_id || ""}`;
+        await recordAutopayCharge(db, shop, { amount, ref });
+        await sendTeamEmail({
+          subject: `✅ ₹${amount.toLocaleString("en-IN")} received from ${shop.name} (AutoPay)`,
+          html: teamEmail({ title: `₹${amount.toLocaleString("en-IN")} received from ${shop.name}`, tone: "ok", shopId: shop.id,
+            lines: ["Their monthly fee was charged by UPI AutoPay.", "The payment is recorded and their plan is extended automatically."] }),
+          key: `ap-paid-${ref}`,
+        });
+      }
     } else if (type === "SUBSCRIPTION_PAYMENT_FAILED") {
       const why = String(d.failure_details?.failure_reason || "Payment failed").slice(0, 200);
       await set({ autopay_status: "PAYMENT_FAILED", autopay_note: why });
       await logActivity(db, null, { action: "AutoPay charge failed", type: "client", id: shop.id, name: shop.name, details: why });
+      await sendTeamEmail({
+        subject: `❌ AutoPay failed for ${shop.name}`,
+        html: teamEmail({ title: `AutoPay charge failed for ${shop.name}`, tone: "bad", shopId: shop.id,
+          lines: [`Reason: ${why}`, "Cashfree may try again. If it isn't paid by the plan end date, call them or pause their service."] }),
+        key: `ap-fail-${d.cf_payment_id || d.payment_id || shop.id + "-" + new Date().toISOString().slice(0, 10)}`,
+      });
     }
   } catch {
     return NextResponse.json({ error: "Could not save" }, { status: 500 }); // Cashfree will retry

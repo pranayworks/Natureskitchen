@@ -181,3 +181,19 @@ test("cancel AutoPay; and AutoPay buttons wait for the database update instead o
   assert.equal(list.status, 200);
   assert.match((await start()).json.error, /database update/);
 });
+
+test("the team gets an email the moment AutoPay pays or fails", async () => {
+  process.env.RESEND_API_KEY = "re_test"; process.env.LEAD_NOTIFY_EMAIL = "team@paytoken.test";
+  try {
+    await start();
+    const subId = db.shops[0].autopay_subscription_id;
+    await hook.POST(signed({ type: "SUBSCRIPTION_PAYMENT_SUCCESS", data: { subscription_id: subId, cf_payment_id: 5551, payment_type: "CHARGE", payment_amount: 299 } }));
+    await hook.POST(signed({ type: "SUBSCRIPTION_PAYMENT_FAILED", data: { subscription_id: subId, cf_payment_id: 5552, payment_type: "CHARGE", failure_details: { failure_reason: "Insufficient Funds" } } }));
+    const mails = calls.filter((c) => c.url === "https://api.resend.com/emails").map((c) => c.body);
+    assert.equal(mails.length, 2);
+    assert.match(mails[0].subject, /₹299 received from Ravi Tea/);
+    assert.match(mails[1].subject, /AutoPay failed for Ravi Tea/);
+    assert.match(mails[1].html, /Insufficient Funds/);
+    assert.deepEqual(mails[0].to, ["team@paytoken.test"]);
+  } finally { delete process.env.RESEND_API_KEY; delete process.env.LEAD_NOTIFY_EMAIL; }
+});

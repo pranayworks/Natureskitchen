@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BellRing, MessageCircle, Send, IndianRupee, X, CheckCircle2 } from "lucide-react";
+import { BellRing, MessageCircle, Send, IndianRupee, X, CheckCircle2, Pause } from "lucide-react";
 import { useAdminApi } from "./useAdminApi";
 import { waTo } from "./welcome";
 import { Badge } from "./ui";
@@ -52,6 +52,14 @@ export default function RenewalAlert() {
     setBusy("");
     load();
   };
+  const pauseNow = async (c) => {
+    if (!confirm(`Pause ${c.name}? Customers can't order by QR until you resume them. Menu and data are kept.`)) return;
+    setBusy(c.id);
+    const r = await clientsApi("POST", { shopId: c.id, action: "pause" });
+    setBusy("");
+    setNote(r.ok ? `${c.name} is paused. Resume them from Clients once they pay.` : r.error || "Could not pause.");
+    load();
+  };
   const sendByApi = async (c) => {
     setBusy(c.id);
     const r = await clientsApi("POST", { shopId: c.id, action: "sendReminder" });
@@ -91,6 +99,7 @@ export default function RenewalAlert() {
                   <span className="ad-actions" style={{ justifyContent: "flex-end" }}>
                     <button className="ad-btn small whatsapp" disabled={busy === c.id} onClick={() => sendByPhone(c)}><MessageCircle size={14} /> {c.reminded ? "Again" : "WhatsApp"}</button>
                     {d.whatsappApi && c.owner_phone && !c.reminded && <button className="ad-btn small" disabled={busy === c.id} onClick={() => sendByApi(c)}><Send size={14} /> Auto-send</button>}
+                    {c.days_left < 0 && <button className="ad-btn small danger" disabled={busy === c.id} onClick={() => pauseNow(c)}><Pause size={14} /> Pause</button>}
                     <Link className="ad-btn small success" href={`/admin/clients?pay=${c.id}`} onClick={() => setOpen(false)}><IndianRupee size={14} /> Paid</Link>
                   </span>
                 </li>
