@@ -197,3 +197,22 @@ test("plans: yearly billing is saved, a setup fee never moves the plan date, and
   const list = await call("GET");
   assert.deepEqual(list.json.clients[0].payments.map((p) => p.kind).sort(), ["plan", "setup"]);
 });
+
+test("Cashfree test mode: the list says so, and Easy Split can be switched on only in test mode", async () => {
+  const before = process.env.CASHFREE_ENV;
+  try {
+    delete process.env.CASHFREE_ENV;
+    globalThis.sandboxSplitCalls = 0;
+    assert.equal((await call("GET")).json.cashfreeEnv, "sandbox");
+    assert.equal((await call("POST", { action: "sandboxSplit" }, "shop-token")).status, 403);
+    assert.equal(globalThis.sandboxSplitCalls, 0);
+    assert.equal((await call("POST", { action: "sandboxSplit" })).status, 200);
+    assert.equal(globalThis.sandboxSplitCalls, 1);
+    process.env.CASHFREE_ENV = "production";
+    assert.equal((await call("GET")).json.cashfreeEnv, "production");
+    assert.equal((await call("POST", { action: "sandboxSplit" })).status, 400);
+    assert.equal(globalThis.sandboxSplitCalls, 1);
+  } finally {
+    if (before === undefined) delete process.env.CASHFREE_ENV; else process.env.CASHFREE_ENV = before;
+  }
+});
