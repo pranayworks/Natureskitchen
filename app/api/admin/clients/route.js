@@ -92,6 +92,7 @@ export async function GET(req) {
   return NextResponse.json({
     today: indiaToday(),
     cashfree: cashfreeConfigured(),
+    cashfreeEnv: process.env.CASHFREE_ENV === "production" ? "production" : "sandbox",
     whatsappApi: !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
     clients: (shops || []).map((s) => ({ ...s, usage: usage[s.id] || null, owner_email: emails[s.owner_id] || "", payments: byShop[s.id] || [], total_paid: (byShop[s.id] || []).reduce((n, p) => n + p.amount, 0) })),
   });

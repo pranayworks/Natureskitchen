@@ -48,7 +48,7 @@ function Usage({ u }) {
 }
 
 // One client: plan, payments, links, pause/resume, edit and the shop's bank payout.
-export default function ClientCard({ c, api, reload, cashfree, notify, startPanel = "", contact = "", plans = [] }) {
+export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sandbox", notify, startPanel = "", contact = "", plans = [] }) {
   const [panel, setPanel] = useState(startPanel); // "" | pay | edit | bank | history | log
   const [busy, setBusy] = useState(false);
   const state = clientState(c);
@@ -98,7 +98,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
           </div>
         </div>
         <div className="ad-actions">
-          <Badge tone={c.payment_mode === "test" ? "gray" : "blue"}>{c.payment_mode === "test" ? "Test payments" : "Live payments"}</Badge>
+          <Badge tone={c.payment_mode === "test" ? "gray" : "blue"}>{c.payment_mode === "test" ? "Test payments" : cashfreeEnv === "production" ? "Live payments" : "Cashfree test"}</Badge>
           {idle && <Badge tone="red">{idle.days === null ? "No QR orders yet" : `Not used for ${idle.days} days`}</Badge>}
           <Badge tone={tone}>{label}</Badge>
         </div>
@@ -140,7 +140,7 @@ export default function ClientCard({ c, api, reload, cashfree, notify, startPane
 
       {panel === "pay" && <PaymentPanel c={c} act={act} busy={busy} close={() => setPanel("")} invoice={invoice} plans={plans} />}
       {panel === "log" && <ClientLog id={c.id} />}
-      {panel === "edit" && <EditPanel c={c} act={act} busy={busy} close={() => setPanel("")} plans={plans} />}
+      {panel === "edit" && <EditPanel c={c} act={act} busy={busy} close={() => setPanel("")} plans={plans} cashfreeEnv={cashfreeEnv} />}
       {panel === "bank" && <BankPanel c={c} act={act} busy={busy} cashfree={cashfree} />}
       {panel === "autopay" && <AutopayPanel c={c} act={act} busy={busy} cashfree={cashfree} base={base} notify={notify} />}
       {panel === "history" && (
@@ -200,7 +200,8 @@ function PaymentPanel({ c, act, busy, close, invoice, plans }) {
   );
 }
 
-function EditPanel({ c, act, busy, close, plans }) {
+function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
+  const live = cashfreeEnv === "production";
   const [f, setF] = useState({
     planKey: c.plan_key !== undefined ? (c.plan_key || planOf(c.plan_name, plans)?.key || "") : undefined, features: Array.isArray(c.features) ? c.features : undefined,
     planName: c.plan_name, planAmount: String(c.plan_amount || ""), billingCycle: c.billing_cycle === "yearly" ? "yearly" : "monthly", paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, note: c.admin_note,
@@ -209,7 +210,7 @@ function EditPanel({ c, act, busy, close, plans }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
-    if (f.paymentMode === "cashfree" && c.payment_mode !== "cashfree" && !confirm("Switch this shop to LIVE payments? Customers will pay real money.")) return;
+    if (f.paymentMode === "cashfree" && c.payment_mode !== "cashfree" && !confirm(live ? "Switch this shop to LIVE payments? Customers will pay real money." : "Switch this shop to Cashfree TEST payments? Only Cashfree test payments work, no real money.")) return;
     const r = await act({ action: "update", ...f, planAmount: Number(f.planAmount || 0) }, () => `${c.name} saved.`);
     if (r) close();
   };
@@ -220,7 +221,7 @@ function EditPanel({ c, act, busy, close, plans }) {
       <label>Owner&apos;s WhatsApp<input inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
       <label>Type of shop<select value={f.businessType} onChange={set("businessType")}>{TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].label}</option>)}</select></label>
       <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} /></label>
-      <label>Payments<select value={f.paymentMode} onChange={set("paymentMode")}><option value="test">Test mode (no real money)</option><option value="cashfree">Live (Cashfree)</option></select></label>
+      <label>Payments<select value={f.paymentMode} onChange={set("paymentMode")}><option value="test">Test mode (no real money)</option><option value="cashfree">{live ? "Live (Cashfree)" : "Cashfree test (sandbox)"}</option></select></label>
       <label>Shop&apos;s share of each payment (%)<input inputMode="decimal" value={f.splitPercent} onChange={set("splitPercent")} /></label>
       <label className="full">Private note<textarea rows={2} maxLength={500} value={f.note} onChange={set("note")} /></label>
       <div className="ad-form-actions"><button className="ad-btn primary" disabled={busy}>Save</button><button type="button" className="ad-btn" onClick={close}>Cancel</button></div>
