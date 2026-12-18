@@ -9,6 +9,7 @@ export default function PlanNotice({ shop }) {
   let text = "";
   if (shop.suspended) text = "⏸️ Your Paytoken plan is paused, so customers can't order by QR right now. Contact us to continue.";
   else if (state === "overdue") text = `⚠️ Your Paytoken plan ended on ${date}. Please renew to keep QR orders running.`;
+  else if (state === "due" && shop.autopay_status === "ACTIVE") return null; // AutoPay will pay it; the plan card shows the date
   else if (state === "due") text = `🔔 Your Paytoken plan renews on ${date}.`;
   if (!text) return null;
   return (

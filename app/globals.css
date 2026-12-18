@@ -484,6 +484,10 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .locked.compact { padding: 12px 14px; }
 .your-plan ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
 .your-plan li.off { color: var(--mute); }
+.your-plan .plan-line { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; font-size: 14px; background: #f3f4f6; }
+.your-plan .plan-line.ok { background: #ecfdf5; color: #065f46; }
+.your-plan .plan-line.wait { background: #fffbeb; color: #92400e; }
+.your-plan .plan-line.bad { background: #fef2f2; color: #991b1b; }
 
 .ad-feature-box { border: 1px solid var(--ad-line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; margin: 0; background: #fcfcfd; }
 .ad-feature-box legend { font-weight: 700; font-size: 14px; padding: 0 4px; }

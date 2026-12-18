@@ -1,5 +1,6 @@
 import { FEATURES, FEATURE_KEYS, CORE_FEATURES, hasFeature } from "@/lib/features";
 import { whatsappSalesLink } from "@/lib/site";
+import { autopayLine } from "@/lib/planLine";
 
 const upgradeLink = (shop, label) => whatsappSalesLink(`Hi Paytoken, this is ${shop?.name || "my shop"}. I'd like to upgrade my plan${label ? ` to get "${label}"` : ""}.`);
 
@@ -20,12 +21,14 @@ export default function Locked({ shop, feature, compact = false }) {
 export function YourPlan({ shop }) {
   const locked = FEATURE_KEYS.filter((k) => !hasFeature(shop, k));
   const wa = upgradeLink(shop, "");
+  const line = autopayLine(shop);
   return (
     <div className="card your-plan">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <strong>Your plan{shop.plan_name ? `: ${shop.plan_name}` : ""}</strong>
         {locked.length > 0 && wa && <a className="btn btn-tur" style={{ minHeight: 36 }} href={wa} target="_blank" rel="noreferrer">Upgrade</a>}
       </div>
+      {line && <p className={`plan-line ${line.tone}`}>{line.text}</p>}
       <ul>
         {CORE_FEATURES.map((f) => <li key={f}>✓ {f}</li>)}
         {FEATURE_KEYS.map((k) => <li key={k} className={hasFeature(shop, k) ? "" : "off"}>{hasFeature(shop, k) ? "✓" : "🔒"} {FEATURES[k].label}</li>)}
