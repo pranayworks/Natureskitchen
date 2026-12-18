@@ -17,6 +17,8 @@ const groups = [
       ["🍵", "Tea the way they like it", "Less sugar, no sugar, strong, light or extra hot, printed on your slip."],
       ["🗣️", "English + తెలుగు", "The menu switches to Telugu with one tap."],
       ["⭐", "\"Order your usual\"", "Regulars reorder their favourite in one tap."],
+      ["🍽️", "Order from the table", "Each table has its own QR. The order reaches your counter with the table number, and a \"Call waiter\" button asks for water, the bill or a waiter."],
+      ["⏰", "Order for later", "Customers pay now and pick a time later today. You see it in \"For later today\" until 20 minutes before."],
     ],
   },
   {
@@ -28,7 +30,7 @@ const groups = [
       ["🔊", "Loud new-order alert", "A chime that repeats until staff tap \"Seen\", and the screen never sleeps."],
       ["📲", "Daily WhatsApp summary", "Every night: today's money, orders, top item, busiest hour and vs yesterday. No need to open the app."],
       ["📊", "Sales report", "Money, cups per item, busiest hours, compared with yesterday and last week."],
-      ["✨", "Bigger bills", "\"Add a biscuit for ₹10?\" in every cart, plus \"Popular today\" badges."],
+      ["🍪", "Bigger bills", "\"Add a biscuit for ₹10?\" in every cart, plus \"Popular today\" badges."],
       ["👍", "Feedback + Google reviews", "Happy customers are sent to your Google page. Complaints come to you privately."],
       ["💬", "WhatsApp menu sharing", "Share your menu and order link with office and college groups."],
       ["✏️", "Change prices anytime", "Edit names and prices, mark items out of stock, or pause orders from your phone."],
