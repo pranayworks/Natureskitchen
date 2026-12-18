@@ -2,7 +2,7 @@
 // It mirrors the real database rules that matter here (defaults, token counter, PIN).
 import { randomUUID, randomBytes } from "node:crypto";
 
-export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [], admin_activity: [], plans: [] };
+export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [], admin_activity: [], plans: [], agreement_acceptances: [] };
 export const authUsers = []; // fake Supabase Auth users: { id, email }
 export const fakeUsers = {}; // token -> user
 export const fakeRpc = {};

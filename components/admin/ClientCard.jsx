@@ -48,7 +48,7 @@ function Usage({ u }) {
 }
 
 // One client: plan, payments, links, pause/resume, edit and the shop's bank payout.
-export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sandbox", notify, startPanel = "", contact = "", plans = [] }) {
+export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sandbox", agreementVersion = "", notify, startPanel = "", contact = "", plans = [] }) {
   const [panel, setPanel] = useState(startPanel); // "" | pay | edit | bank | history | log
   const [busy, setBusy] = useState(false);
   const state = clientState(c);
@@ -110,6 +110,7 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
         <div><dt>Paid until</dt><dd>{fmtDate(c.paid_until)}</dd></div>
         <div><dt>Received so far</dt><dd>{rupees(c.total_paid)}</dd></div>
         {"autopay_status" in c && <div><dt>AutoPay</dt><dd><AutopayChip c={c} /></dd></div>}
+        <div><dt>Shop agreement</dt><dd>{c.agreement ? `Agreed by ${c.agreement.signer_name} on ${new Date(c.agreement.accepted_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}${agreementVersion && c.agreement.version !== agreementVersion ? " (older version: asked again at next login)" : ""}` : "Not agreed yet (asked at the owner's first login)"}</dd></div>
         <div><dt>Customer money goes to</dt><dd>{c.cf_vendor_id ? `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}%` : "Bank account not added yet"}</dd></div>
         <div><dt>Short link</dt><dd><a href={menuUrl} target="_blank" rel="noreferrer">{menuUrl.replace(/^https?:\/\//, "")}</a></dd></div>
       </dl>

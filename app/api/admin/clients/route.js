@@ -11,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import { AUTOPAY_COLS, autopayLabel } from "@/lib/autopay";
 import { addMonths, addDays, indiaToday } from "@/lib/dates";
 import { logActivity } from "@/lib/activity";
+import { AGREEMENT_VERSION } from "@/lib/agreement";
 import { niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
 import { getPlans } from "@/lib/plansData";
@@ -86,6 +87,10 @@ export async function GET(req) {
   const { data: pays } = await selectCompat((c) => db.from("client_payments").select(c).order("paid_on", { ascending: false }).limit(5000),
     "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to, kind", ["invoice_seq", "period_from", "period_to", "kind"]);
   const emails = await ownerEmails(db);
+  // Shop agreement acceptances (skipped quietly until the database update adds the table).
+  const { data: agreed } = await db.from("agreement_acceptances").select("shop_id, version, signer_name, accepted_at").order("accepted_at", { ascending: false }).limit(5000);
+  const agreement = {};
+  for (const a of agreed || []) if (!agreement[a.shop_id]) agreement[a.shop_id] = a;
   const usage = Object.fromEntries((await usageReq).map((u) => [u.shop_id, u]));
   const byShop = {};
   for (const p of pays || []) (byShop[p.shop_id] ||= []).push(p);
@@ -94,7 +99,8 @@ export async function GET(req) {
     cashfree: cashfreeConfigured(),
     cashfreeEnv: process.env.CASHFREE_ENV === "production" ? "production" : "sandbox",
     whatsappApi: !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
-    clients: (shops || []).map((s) => ({ ...s, usage: usage[s.id] || null, owner_email: emails[s.owner_id] || "", payments: byShop[s.id] || [], total_paid: (byShop[s.id] || []).reduce((n, p) => n + p.amount, 0) })),
+    agreementVersion: AGREEMENT_VERSION,
+    clients: (shops || []).map((s) => ({ ...s, agreement: agreement[s.id] || null, usage: usage[s.id] || null, owner_email: emails[s.owner_id] || "", payments: byShop[s.id] || [], total_paid: (byShop[s.id] || []).reduce((n, p) => n + p.amount, 0) })),
   });
 }
 

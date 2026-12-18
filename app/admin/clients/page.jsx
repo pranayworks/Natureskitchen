@@ -96,7 +96,7 @@ export default function ClientsPage() {
           <Panel title={`${shown.length} client${shown.length === 1 ? "" : "s"}`} icon={Store}>
             <div style={{ margin: "-14px -16px" }}>
               {shown.length === 0 ? <Empty icon={Store} title="No clients here">Use “New client” to create a shop and send the owner their login.</Empty>
-                : shown.map((c) => <ClientCard key={c.id} c={c} api={api} reload={load} cashfree={data.cashfree} cashfreeEnv={data.cashfreeEnv} notify={setMsg} startPanel={c.id === payFor ? "pay" : ""} contact={process.env.NEXT_PUBLIC_COMPANY_PHONE || ""} plans={plans} />)}
+                : shown.map((c) => <ClientCard key={c.id} c={c} api={api} reload={load} cashfree={data.cashfree} cashfreeEnv={data.cashfreeEnv} agreementVersion={data.agreementVersion} notify={setMsg} startPanel={c.id === payFor ? "pay" : ""} contact={process.env.NEXT_PUBLIC_COMPANY_PHONE || ""} plans={plans} />)}
               {payFor && <div style={{ padding: 12 }}><button className="ad-btn" onClick={() => { setPayFor(""); window.history.replaceState(null, "", "/admin/clients"); }}>Show all clients</button></div>}
             </div>
           </Panel>
