@@ -6,7 +6,7 @@ import { cleanText } from "@/lib/secure";
 import { isUuid } from "@/lib/format";
 import { BUSINESS_TYPES, TYPE_KEYS } from "@/lib/businessTypes";
 import { slugify, validSlug } from "@/lib/slug";
-import { createVendor, getVendorStatus, vendorIdFor, cashfreeConfigured, createSubscription, getSubscription, cancelSubscription, subscriptionIdFor } from "@/lib/cashfree";
+import { enableSandboxSplit, createVendor, getVendorStatus, vendorIdFor, cashfreeConfigured, createSubscription, getSubscription, cancelSubscription, subscriptionIdFor } from "@/lib/cashfree";
 import { randomBytes } from "node:crypto";
 import { AUTOPAY_COLS, autopayLabel } from "@/lib/autopay";
 import { addMonths, addDays, indiaToday } from "@/lib/dates";
@@ -112,6 +112,14 @@ export async function POST(req) {
       await logActivity(db, actor, { action: "Created client", type: "client", id: out.shopId, name: cleanText(b.shopName, 80), details: String(b.ownerEmail || "") });
     }
     return res;
+  }
+
+  if (b.action === "sandboxSplit") {
+    if (!cashfreeConfigured()) return fail("Add the Cashfree keys in Vercel first");
+    if (process.env.CASHFREE_ENV === "production") return fail("This is only for Cashfree test mode");
+    try { await enableSandboxSplit(); } catch (e) { return fail(`Could not turn on Easy Split: ${e.message}`, 502); }
+    await logActivity(db, actor, { action: "Turned on Easy Split (test mode)", type: "settings", id: "", name: "Cashfree", details: "" });
+    return NextResponse.json({ ok: true });
   }
 
   if (!isUuid(b.shopId)) return fail("Invalid shop");

@@ -41,6 +41,12 @@ export default function ClientsPage() {
   }, [api]);
   useEffect(() => { if (user) load(); }, [user, load]);
 
+  const sandboxSplit = async () => {
+    if (!confirm("Turn on Easy Split in Cashfree test mode? Do this only once: each press adds two sample vendors in Cashfree.")) return;
+    const r = await api("POST", { action: "sandboxSplit" });
+    setMsg(r.ok ? { tone: "ok", text: "Easy Split is turning on in test mode. Wait a few minutes, then add a shop's payout account." } : { tone: "error", text: r.error || "Could not turn on Easy Split." });
+  };
+
   const clients = data?.clients || [];
   const is = (c, k) => (k === "idle" ? !!idleInfo(c) : clientState(c) === k);
   const count = (k) => clients.filter((c) => is(c, k)).length;
@@ -68,7 +74,12 @@ export default function ClientsPage() {
       {!data && !error && <p className="ad-muted">Loading…</p>}
       {data && (
         <>
-          {data.cashfree && data.cashfreeEnv !== "production" && <Notice tone="warn">Cashfree is in <b>test mode</b> (sandbox). Shops set to Cashfree take test payments only. No real money moves.</Notice>}
+          {data.cashfree && data.cashfreeEnv !== "production" && (
+            <Notice tone="warn">
+              Cashfree is in <b>test mode</b> (sandbox). Shops set to Cashfree take test payments only. No real money moves.{" "}
+              <button className="ad-btn small" onClick={sandboxSplit}>Turn on Easy Split for testing</button>
+            </Notice>
+          )}
           <div className="ad-stats">
             <Stat icon={Store} label="Shops" value={clients.length} hint={`${count("active") + count("due")} active`} tone="green" />
             <Stat icon={IndianRupee} label="Monthly income" value={rupees(monthly)} hint="Active shops (yearly plans ÷ 12)" />
