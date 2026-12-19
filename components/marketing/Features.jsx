@@ -30,6 +30,7 @@ const groups = [
       ["🪑", "Live table board", "See every table at a glance: empty, occupied with the running bill and time, bill printed, paid, or reserved."],
       ["🧾", "GST bill in one tap", "Print a proper bill with your restaurant name, address, GSTIN, items, CGST and SGST, bill number, date and time."],
       ["💳", "Payment, then clear table", "Mark Cash, UPI or Card. The table stays blocked until staff tap \"Table cleared\", then it shows empty again."],
+      ["✅", "Pay the bill from the table QR", "After eating, guests pay the whole table bill by UPI on their own phone. The table turns paid only when the bank confirms the money, so fake screenshots can't fool your staff."],
       ["📅", "Reservations", "Book a table by name, phone, guests and time. Edit, seat, cancel or mark no-show, and send a WhatsApp confirmation."],
       ["🙋", "Call waiter", "Guests ask for a waiter, water or the bill. The counter screen rings with the table number until someone taps Done."],
     ],

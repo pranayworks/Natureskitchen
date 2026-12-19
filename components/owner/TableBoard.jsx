@@ -19,6 +19,7 @@ export default function TableBoard({ shop }) {
   const [missing, setMissing] = useState(false);
   const [pick, setPick] = useState(null); // table number
   const [busy, setBusy] = useState(false);
+  const [pays, setPays] = useState([]); // bill payments made from the table QR (checked with the gateway)
   const [msg, setMsg] = useState(null);
   const [, tick] = useState(0);
   const count = Number(shop.table_count || 0);
@@ -37,9 +38,13 @@ export default function TableBoard({ shop }) {
     setSessions(s.data || []);
     setBookings(r.data || []);
     const ids = (s.data || []).map((x) => x.id);
-    if (!ids.length) return setOrders([]);
-    const { data } = await sb.from("orders").select("id, token, items, amount, status, ready_at, paid_at, session_id").in("session_id", ids).order("paid_at");
+    if (!ids.length) { setPays([]); return setOrders([]); }
+    const [{ data }, p] = await Promise.all([
+      sb.from("orders").select("id, token, items, amount, status, ready_at, paid_at, session_id").in("session_id", ids).order("paid_at"),
+      sb.from("table_payments").select("id, session_id, amount, status, payment_ref, created_at, paid_at").in("session_id", ids),
+    ]);
     setOrders(data || []);
+    setPays(p.error ? [] : p.data || []);
   }, [shop.id]);
 
   useEffect(() => {
@@ -49,6 +54,7 @@ export default function TableBoard({ shop }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "table_sessions", filter: `shop_id=eq.${shop.id}` }, load)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `shop_id=eq.${shop.id}` }, load)
       .on("postgres_changes", { event: "*", schema: "public", table: "table_reservations", filter: `shop_id=eq.${shop.id}` }, load)
+      .on("postgres_changes", { event: "*", schema: "public", table: "table_payments", filter: `shop_id=eq.${shop.id}` }, load)
       .subscribe();
     const poll = setInterval(load, 15000);
     const clock = setInterval(() => tick((n) => n + 1), 30000);
@@ -61,8 +67,11 @@ export default function TableBoard({ shop }) {
     const os = s ? orders.filter((o) => o.session_id === s.id && (o.status === "paid" || o.status === "handed_over")) : [];
     const booking = bookings.find((b) => b.table_no === n && new Date(b.reserve_at).getTime() - Date.now() < 3 * 3600000) || null;
     const state = s ? s.status : booking ? "reserved" : "empty";
-    return { n, s, os, booking, state, amount: os.reduce((t, o) => t + o.amount, 0) };
-  }), [count, sessions, orders, bookings]);
+    const ps = s ? pays.filter((p) => p.session_id === s.id) : [];
+    const paidOnline = ps.filter((p) => p.status === "paid").reduce((t, p) => t + p.amount, 0);
+    const payingNow = ps.some((p) => p.status === "awaiting" && Date.now() - new Date(p.created_at).getTime() < 15 * 60000);
+    return { n, s, os, booking, state, amount: os.reduce((t, o) => t + o.amount, 0), paidOnline, payingNow, onlineRef: ps.find((p) => p.status === "paid")?.payment_ref || "" };
+  }), [count, sessions, orders, bookings, pays]);
 
   const sel = tables.find((t) => t.n === pick) || null;
   const busyCount = tables.filter((t) => t.s).length;
@@ -101,7 +110,9 @@ export default function TableBoard({ shop }) {
     window.open(`/dashboard/${shop.id}/bill/${t.s.id}?print=1`, "_blank");
   };
   const settle = (t, method) => {
-    if (!window.confirm(`${w.table(t.n)}: received ${rupees(t.amount)} by ${method.toUpperCase()}?`)) return;
+    const due = Math.max(0, t.amount - (t.paidOnline || 0));
+    const upiNote = method === "upi" ? "\n\nOnly press OK after you see the money in YOUR UPI app or bank. Never accept a screenshot. Tip: ask guests to pay from the table QR, which marks the bill paid by itself." : "";
+    if (!window.confirm(`${w.table(t.n)}: received ${rupees(due)} by ${method.toUpperCase()}?${upiNote}`)) return;
     rpc("table_settle", { p_session: t.s.id, p_method: method }, `${w.table(t.n)} paid by ${method.toUpperCase()}. Clear the table when the guests leave.`);
   };
   const clear = async (t) => {
@@ -130,6 +141,8 @@ export default function TableBoard({ shop }) {
               <div className="tb-state">{t.state === "empty" ? w.empty : t.state === "reserved" ? w.reserved : t.state === "open" ? w.occupied : t.state === "billed" ? w.billed : w.paid}</div>
               {t.s && <div className="tb-meta">{rupees(t.amount)} · {w.since(minsSince(t.s.opened_at))}</div>}
               {t.s && <div className="tb-meta">{w.orders(t.os.length)}{t.s.guest_name ? ` · ${t.s.guest_name}` : ""}</div>}
+              {t.s?.paid_online && <div className="tb-meta"><span className="tb-online">✓ Paid online</span></div>}
+              {t.payingNow && !t.s?.paid_online && <div className="tb-meta"><span className="tb-online" style={{ background: "#fef3c7", color: "#92400e" }}>⏳ Paying online…</span></div>}
               {!t.s && t.booking && <div className="tb-meta">{indiaTime(t.booking.reserve_at)} · {t.booking.name} ({t.booking.guests})</div>}
             </button>
           ))}
@@ -159,6 +172,11 @@ export default function TableBoard({ shop }) {
                   </ul>
                 )}
                 <div className="tb-total"><span>{w.runningBill}</span><strong>{rupees(sel.amount)}</strong></div>
+                {sel.s.paid_online && (
+                  <p className="tb-online" style={{ margin: 0 }}>✓ Paid online from the table QR · confirmed by the payment gateway{sel.onlineRef ? ` · ${sel.onlineRef}` : ""}</p>
+                )}
+                {!sel.s.paid_online && sel.paidOnline > 0 && <p className="tb-online" style={{ margin: 0 }}>Paid online {rupees(sel.paidOnline)} · still due {rupees(Math.max(0, sel.amount - sel.paidOnline))}</p>}
+                {sel.payingNow && !sel.s.paid_online && <p className="ad-muted" style={{ margin: 0 }}>⏳ The guest is paying this bill online right now. It turns paid by itself once the bank confirms. Don&apos;t take payment twice.</p>}
                 <div className="tb-actions">
                   {(sel.state === "open" || sel.state === "billed") && sel.os.length > 0 && (
                     <button type="button" className="ad-btn" disabled={busy} onClick={() => printBill(sel)}>🧾 {sel.state === "billed" ? w.reprint : w.printBill}</button>
@@ -167,9 +185,9 @@ export default function TableBoard({ shop }) {
                   {canPay && (sel.state === "open" || sel.state === "billed") && sel.os.length > 0 && (
                     <div className="tb-pay">
                       <span>{w.takePay}:</span>
-                      <button type="button" className="ad-btn primary" disabled={busy} onClick={() => settle(sel, "cash")}>{w.payCash}</button>
-                      <button type="button" className="ad-btn primary" disabled={busy} onClick={() => settle(sel, "upi")}>{w.payUpi}</button>
-                      <button type="button" className="ad-btn primary" disabled={busy} onClick={() => settle(sel, "card")}>{w.payCard}</button>
+                      <button type="button" className="ad-btn primary" disabled={busy || sel.payingNow} onClick={() => settle(sel, "cash")}>{w.payCash}</button>
+                      <button type="button" className="ad-btn primary" disabled={busy || sel.payingNow} onClick={() => settle(sel, "upi")}>{w.payUpi}</button>
+                      <button type="button" className="ad-btn primary" disabled={busy || sel.payingNow} onClick={() => settle(sel, "card")}>{w.payCard}</button>
                     </div>
                   )}
                   {sel.state === "paid" && <button type="button" className="ad-btn success" disabled={busy} onClick={() => clear(sel)}>✓ {w.clear}</button>}

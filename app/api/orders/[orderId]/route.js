@@ -3,13 +3,14 @@ import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { confirmPayment } from "@/lib/payments";
+import { confirmTablePayment, tableDue } from "@/lib/tablePay";
 import { safeEqual } from "@/lib/secure";
 import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
 
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, shops(name, google_review_url)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, shops(name, google_review_url, payment_mode)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -66,8 +67,20 @@ export async function GET(req, { params }) {
   if (order.session_id) {
     const { data: tab } = await db.from("orders").select("amount, status").eq("session_id", order.session_id);
     const live = (tab || []).filter((x) => x.status === "paid" || x.status === "handed_over");
-    const { data: sess } = await db.from("table_sessions").select("status").eq("id", order.session_id).maybeSingle();
-    tableBill = { orders: live.length, amount: live.reduce((n, x) => n + x.amount, 0), status: sess?.status || "open" };
+    // A bill payment started from this table: ask the gateway whether the money really arrived.
+    let paying = false;
+    const { data: pays, error: payErr } = await db.from("table_payments").select("id, amount, mode, status, created_at")
+      .eq("session_id", order.session_id).eq("status", "awaiting").gte("created_at", new Date(Date.now() - 30 * 60000).toISOString());
+    if (!payErr) for (const p of pays || []) {
+      try { if (!(await confirmTablePayment(p)) && p.mode !== "test" && Date.now() - new Date(p.created_at).getTime() < 15 * 60000) paying = true; } catch {}
+    }
+    const { data: sess } = await db.from("table_sessions").select("status, paid_online, bill_no").eq("id", order.session_id).maybeSingle();
+    const due = payErr ? null : await tableDue(db, order.session_id);
+    tableBill = {
+      orders: live.length, amount: live.reduce((n, x) => n + x.amount, 0), status: sess?.status || "open",
+      paidOnline: due ? due.paidOnline : 0, due: due ? due.due : null, paying, canPayOnline: !payErr && ["test", "cashfree", "phonepe"].includes(order.shops?.payment_mode), mode: order.shops?.payment_mode || "",
+      billNo: sess?.bill_no || null, paidOnlineDone: !!sess?.paid_online,
+    };
   }
   return NextResponse.json({
     ready: !!order.ready_at,

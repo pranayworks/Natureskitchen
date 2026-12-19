@@ -164,3 +164,37 @@ select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444'
 do $$ begin perform public.sales_report('aaaaaaaa-0000-0000-0000-000000000001', public.india_today()); raise exception 'leak'; exception when others then if sqlerrm = 'leak' then raise; end if; end $$;
 select pg_temp.chk('a cashier can''t open the sales report', true);
 reset role;
+
+-- 12. Paying the table bill from the table QR: only the server (after the gateway confirms) can mark it paid
+reset role;
+insert into public.table_sessions (id, shop_id, table_no) values ('eeeeeeee-0000-0000-0000-000000000007', 'aaaaaaaa-0000-0000-0000-000000000001', 7);
+insert into public.orders (id, shop_id, items, amount, payment_mode, table_no, session_id) values
+  ('eeeeeeee-1111-0000-0000-000000000007', 'aaaaaaaa-0000-0000-0000-000000000001', '[{"item_id":"x","name":"Dosa","qty":2,"price":100}]', 200, 'table', 7, 'eeeeeeee-0000-0000-0000-000000000007');
+select public.mark_order_paid('eeeeeeee-1111-0000-0000-000000000007', 'table', '');
+set role anon;
+do $$ begin insert into public.table_payments (shop_id, session_id, amount, mode, status) values ('aaaaaaaa-0000-0000-0000-000000000001','eeeeeeee-0000-0000-0000-000000000007',200,'test','paid'); exception when others then null; end $$;
+do $$ begin perform public.table_pay_confirm(gen_random_uuid(), 'FAKE'); exception when others then null; end $$;
+do $$ begin perform public.table_freeze_bill('eeeeeeee-0000-0000-0000-000000000007'); exception when others then null; end $$;
+reset role;
+select pg_temp.chk('a customer can''t add a "paid" bill payment or call the confirm function', (select count(*) = 0 from public.table_payments) and (select status = 'open' from public.table_sessions where id = 'eeeeeeee-0000-0000-0000-000000000007'));
+set role authenticated;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444',false) \gset
+do $$ begin insert into public.table_payments (shop_id, session_id, amount, mode, status) values ('aaaaaaaa-0000-0000-0000-000000000001','eeeeeeee-0000-0000-0000-000000000007',200,'test','paid'); exception when others then null; end $$;
+do $$ begin perform public.table_pay_confirm(gen_random_uuid(), 'FAKE'); exception when others then null; end $$;
+reset role;
+select pg_temp.chk('staff can''t fake an online payment either', (select count(*) = 0 from public.table_payments));
+set role service_role;
+select public.table_freeze_bill('eeeeeeee-0000-0000-0000-000000000007') is not null;
+insert into public.table_payments (id, shop_id, session_id, amount, mode) values ('ffffffff-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001','eeeeeeee-0000-0000-0000-000000000007',150,'test');
+select pg_temp.chk('a payment short of the bill leaves the table unpaid (₹50 due)', (select (r->>'due')::int = 50 and r->>'status' = 'billed' from (select public.table_pay_confirm('ffffffff-0000-0000-0000-000000000001', 'TEST-1') r) x));
+insert into public.table_payments (id, shop_id, session_id, amount, mode) values ('ffffffff-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001','eeeeeeee-0000-0000-0000-000000000007',50,'test');
+select pg_temp.chk('the rest paid online marks the table paid by itself', (select r->>'status' = 'paid' from (select public.table_pay_confirm('ffffffff-0000-0000-0000-000000000002', 'TEST-2') r) x));
+select pg_temp.chk('…confirming again changes nothing', (select (public.table_pay_confirm('ffffffff-0000-0000-0000-000000000002', 'TEST-2')->>'status') = 'paid') and (select count(*) = 2 from public.table_payments where status = 'paid'));
+reset role;
+select pg_temp.chk('the table shows paid online, with a bill number, and its orders count as UPI sales', (select paid_online and pay_method = 'upi' and bill_no is not null from public.table_sessions where id = 'eeeeeeee-0000-0000-0000-000000000007') and (select settled_by = 'upi' and cash_received_at is not null from public.orders where id = 'eeeeeeee-1111-0000-0000-000000000007'));
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222',false) \gset
+select pg_temp.chk('another shop''s owner can''t see shop A''s bill payments', (select count(*) = 0 from public.table_payments));
+select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444',false) \gset
+select pg_temp.chk('shop A''s cashier can see them', (select count(*) = 2 from public.table_payments));
+reset role;

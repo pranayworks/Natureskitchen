@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyCashfreeSignature, fromCashfreeOrderId } from "@/lib/cashfree";
 import { confirmPayment } from "@/lib/payments";
+import { confirmTablePayment } from "@/lib/tablePay";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,14 @@ export async function POST(req) {
     .select("id, status, token, amount, payment_mode")
     .eq("id", orderId)
     .maybeSingle();
-  if (!order || order.payment_mode !== "cashfree") return NextResponse.json({ ok: true });
+  if (!order) {
+    // Not a food order: maybe a table bill paid from the table QR.
+    const { data: pay } = await supabaseAdmin().from("table_payments").select("id, amount, mode, status").eq("id", orderId).maybeSingle();
+    if (!pay || pay.mode !== "cashfree") return NextResponse.json({ ok: true });
+    try { await confirmTablePayment(pay); } catch { return NextResponse.json({ error: "Could not confirm" }, { status: 500 }); }
+    return NextResponse.json({ ok: true });
+  }
+  if (order.payment_mode !== "cashfree") return NextResponse.json({ ok: true });
 
   try {
     await confirmPayment(order);

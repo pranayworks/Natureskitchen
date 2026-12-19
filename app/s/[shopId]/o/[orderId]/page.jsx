@@ -8,6 +8,7 @@ import { useLang } from "@/lib/i18n";
 import LangToggle from "@/components/customer/LangToggle";
 import LiveClock from "@/components/customer/LiveClock";
 import Feedback from "@/components/customer/Feedback";
+import PayBill from "@/components/customer/PayBill";
 import { slotLabel } from "@/lib/schedule";
 
 // Buzz and chime once when the order becomes ready.
@@ -26,7 +27,10 @@ function announceReady() {
 }
 
 function TokenView({ orderId }) {
-  const code = useSearchParams().get("c");
+  const search = useSearchParams();
+  const code = search.get("c");
+  const billReturn = search.get("bill") === "1"; // back from the payment page
+  const [reloadKey, setReloadKey] = useState(0);
   const { lang, setLang, t, noteLabel, tr } = useLang();
   const [o, setO] = useState(null);
   const [error, setError] = useState(false);
@@ -51,14 +55,16 @@ function TokenView({ orderId }) {
       setO(data);
       tries++;
       if (data.status === "awaiting_payment" && tries < 60) timer = setTimeout(load, 3000);
+      else if (data.tableBill && (data.tableBill.paying || (billReturn && data.tableBill.status !== "paid")) && tries < 90) timer = setTimeout(load, 3000);
       else if (data.status === "paid") timer = setTimeout(load, data.ready ? 15000 : tries < 24 ? 5000 : 10000);
+      else if (data.dineIn && data.tableBill && !["paid", "closed"].includes(data.tableBill.status)) timer = setTimeout(load, 20000); // bill can still be paid from here
       else timer = null;
     };
     const onVisible = () => { if (!document.hidden && !timer && !stop) load(); };
     document.addEventListener("visibilitychange", onVisible);
     load();
     return () => { stop = true; clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [orderId, code]);
+  }, [orderId, code, reloadKey, billReturn]);
 
   useEffect(() => {
     if (!o) return;
@@ -66,6 +72,11 @@ function TokenView({ orderId }) {
     if (wasReady.current === false && ready) announceReady();
     wasReady.current = ready;
   }, [o]);
+  // Remember this table's bill on the phone, so scanning the table QR again shows "View bill & pay".
+  useEffect(() => {
+    if (!o?.dineIn || !o.table) return;
+    try { localStorage.setItem(`pt_tab_${o.shopId}_${o.table}`, JSON.stringify({ orderId, code, at: Date.now() })); } catch {}
+  }, [o?.dineIn, o?.table, o?.shopId, orderId, code]);
 
   // Tab title shows the token and shop, and flips to "Ready" so it's visible even from another tab.
   useEffect(() => {
@@ -153,7 +164,8 @@ function TokenView({ orderId }) {
       {o.dineIn && o.tableBill && (
         <div className="table-bill-box">
           <div>{t.tableSoFar(o.tableBill.orders, rupees(o.tableBill.amount))}</div>
-          {o.tableBill.status !== "paid" && <AskBill shopId={o.shopId} table={o.table} t={t} />}
+          <PayBill orderId={orderId} code={code} bill={o.tableBill} t={t} onChange={() => setReloadKey((k) => k + 1)} />
+          {!["paid", "closed"].includes(o.tableBill.status) && <AskBill shopId={o.shopId} table={o.table} t={t} />}
         </div>
       )}
       {o.status === "handed_over" && o.canRate && <Feedback orderId={orderId} code={code} reviewUrl={o.reviewUrl} t={t} />}

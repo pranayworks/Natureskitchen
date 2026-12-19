@@ -83,6 +83,10 @@ export async function POST(req) {
     const session = await liveSession(db, shopId, tableNo);
     if (session === "closedBill") return fail("This table's bill is already paid. Please ask the staff to clear the table.", 409, "tablePaid");
     if (session) {
+      // While the customer is paying the bill online, no new orders on it (the amount must not change).
+      const since15 = new Date(Date.now() - 15 * 60000).toISOString();
+      const { data: paying } = await db.from("table_payments").select("id").eq("session_id", session.id).eq("status", "awaiting").neq("mode", "test").gte("created_at", since15).limit(1);
+      if (paying?.length) return fail("This table's bill is being paid right now. Please wait a minute, or ask the staff.", 409, "billPaying");
       const { data: tabOrder, error: tabErr } = await db.from("orders").insert({
         shop_id: shopId, items, amount, payment_mode: "table", client_hash: client, table_no: tableNo, session_id: session.id,
       }).select("id, access_code").single();

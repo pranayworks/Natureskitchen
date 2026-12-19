@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { rupees } from "@/lib/format";
 import Sheet from "@/components/customer/Sheet";
 
 const ICON = { waiter: "🙋", water: "💧", bill: "🧾" };
@@ -9,6 +11,19 @@ export default function TableBar({ shopId, table, t }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { ok, text }
+  const [tab, setTab] = useState(null); // this phone's open bill at this table: { href, due }
+  // If this phone already ordered at this table, offer "View bill & pay" (checked with the server, so an old
+  // visit to the same table shows nothing once that bill is closed).
+  useEffect(() => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(`pt_tab_${shopId}_${table}`) || "null"); } catch {}
+    if (!saved?.orderId || Date.now() - saved.at > 8 * 3600000) return;
+    fetch(`/api/orders/${saved.orderId}?c=${encodeURIComponent(saved.code)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const b = d?.tableBill;
+      if (!b || b.status === "closed") { try { localStorage.removeItem(`pt_tab_${shopId}_${table}`); } catch {} return; }
+      setTab({ href: `/s/${shopId}/o/${saved.orderId}?c=${encodeURIComponent(saved.code)}`, amount: b.amount, paid: b.status === "paid" });
+    }).catch(() => {});
+  }, [shopId, table]);
 
   const call = async (reason) => {
     setBusy(true);
@@ -32,7 +47,10 @@ export default function TableBar({ shopId, table, t }) {
           <strong>🍽️ {t.table(table)}</strong>
           <div className="muted" style={{ fontSize: 14 }}>{msg ? <span className={msg.ok ? "okmsg" : "err"} role="status">{msg.text}</span> : t.tableServe}</div>
         </div>
-        <button type="button" className="btn-call" onClick={() => setOpen(true)}>🙋 {t.callWaiter}</button>
+        <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          {tab && !tab.paid && <Link className="btn-call bill" href={tab.href}>🧾 {t.viewBill} · {rupees(tab.amount)}</Link>}
+          <button type="button" className="btn-call" onClick={() => setOpen(true)}>🙋 {t.callWaiter}</button>
+        </div>
       </div>
       {open && (
         <Sheet title={t.callWhat} onClose={() => setOpen(false)} busy={busy} closeLabel={t.close}>
