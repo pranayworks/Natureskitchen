@@ -17,6 +17,7 @@ const groups = [
       ["🍵", "Tea the way they like it", "Less sugar, no sugar, strong, light or extra hot, printed on your slip."],
       ["🗣️", "English + తెలుగు", "The menu switches to Telugu with one tap."],
       ["⭐", "\"Order your usual\"", "Regulars reorder their favourite in one tap."],
+      ["📸", "Food photos", "Add a photo to every dish from your phone camera or gallery. Customers see it on the menu before they order."],
       ["🥗", "Veg / non-veg filters", "Every dish shows the green or red food mark. One tap shows only veg or only non-veg, then pick Biryani, Starters or any category."],
       ["🌶️", "Spice the way they like it", "Biryani and curries ask Mild, Medium or Extra spicy. The kitchen sees it on the order."],
       ["⏰", "Order for later", "Customers pay now and pick a time later today. You see it in \"For later today\" until 20 minutes before."],
@@ -40,7 +41,9 @@ const groups = [
     sub: "Less work at the counter, more money at day end.",
     items: [
       ["🎟️", "Pay-first tokens", "No order reaches your counter until the payment is confirmed. No khata."],
-      ["🧾", "Live KOT screen + printing", "Paid orders appear instantly on any phone or tablet. Print slips on a 58mm printer."],
+      ["🧾", "Live KOT screen", "Paid orders appear instantly on any phone or tablet at your counter or kitchen."],
+      ["🖨️", "Thermal printer, no wires", "Connect a 58 mm or 80 mm Bluetooth or USB printer. KOT slips and GST bills print in one tap, or new orders print by themselves. Telugu names print too."],
+      ["📡", "Works when the internet drops", "If the internet goes off, the KOT screen keeps showing your orders and tells you. New orders appear as soon as it's back."],
       ["🔊", "Loud new-order alert", "A chime that repeats until staff tap \"Seen\", and the screen never sleeps."],
       ["📲", "Daily WhatsApp summary", "Every night: today's money, orders, top item, busiest hour and vs yesterday. No need to open the app."],
       ["📊", "Sales report", "Money, cups per item, busiest hours, compared with yesterday and last week."],
