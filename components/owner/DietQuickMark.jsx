@@ -3,12 +3,14 @@ import { useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { guessDiet } from "@/lib/dietGuess";
 import DietMark from "@/components/customer/DietMark";
+import { useTr } from "@/components/owner/OwnerShell";
 
 const CHOICES = [["veg", "Veg"], ["egg", "Egg"], ["nonveg", "Non-veg"]];
 
 // Items without a veg / non-veg mark. Customers only see the Veg / Non-veg filter once items are marked.
 // We pre-fill a guess from the name; the owner checks it and saves all at once.
 export default function DietQuickMark({ items, onSaved }) {
+  const tr = useTr();
   const unmarked = useMemo(() => items.filter((i) => !i.diet), [items]);
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState({});
@@ -36,16 +38,16 @@ export default function DietQuickMark({ items, onSaved }) {
   if (!open) {
     return (
       <div className="card diet-quick">
-        <div><strong>{unmarked.length} item{unmarked.length === 1 ? "" : "s"} not marked veg or non-veg.</strong>
-          <p className="ad-muted" style={{ margin: "2px 0 0" }}>Customers see the Veg / Non-veg filter after you mark your items.</p></div>
-        <button type="button" className="btn btn-red" onClick={start}>Mark all now</button>
+        <div><strong>{tr("{n} items not marked veg or non-veg.", { n: unmarked.length })}</strong>
+          <p className="ad-muted" style={{ margin: "2px 0 0" }}>{tr("Customers see the Veg / Non-veg filter after you mark your items.")}</p></div>
+        <button type="button" className="btn btn-red" onClick={start}>{tr("Mark all now")}</button>
       </div>
     );
   }
   return (
     <div className="card diet-quick open">
-      <strong>Check each item, then save</strong>
-      <p className="ad-muted" style={{ margin: 0 }}>We guessed from the names. Please check carefully: veg customers trust this mark.</p>
+      <strong>{tr("Check each item, then save")}</strong>
+      <p className="ad-muted" style={{ margin: 0 }}>{tr("We guessed from the names. Please check carefully: veg customers trust this mark.")}</p>
       <div className="diet-quick-list">
         {unmarked.map((i) => (
           <div key={i.id} className="diet-quick-row">
@@ -57,8 +59,8 @@ export default function DietQuickMark({ items, onSaved }) {
         ))}
       </div>
       <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn btn-red" disabled={busy} onClick={save}>{busy ? "Saving…" : `Save ${unmarked.length} item${unmarked.length === 1 ? "" : "s"}`}</button>
-        <button type="button" className="btn-soft" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+        <button type="button" className="btn btn-red" disabled={busy} onClick={save}>{busy ? tr("Saving…") : tr("Save {n} items", { n: unmarked.length })}</button>
+        <button type="button" className="btn-soft" disabled={busy} onClick={() => setOpen(false)}>{tr("Cancel")}</button>
       </div>
       {msg && <p role="alert" style={{ margin: 0, color: "#b91c1c", fontWeight: 600 }}>{msg}</p>}
     </div>

@@ -1,0 +1,50 @@
+import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isPlatformAdmin } from "@/lib/admin";
+import { isUuid } from "@/lib/format";
+import { logActivity } from "@/lib/activity";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const BUCKET = "menu-photos";
+
+// Paytoken team: delete a shop's data (it left, or asked to be erased). Body: { shopId, confirm: "<shop name>" }.
+// Keeps only its payments to Paytoken (invoices) and its signed agreement, which the law requires us to keep.
+export async function POST(req) {
+  const admin = await isPlatformAdmin(req);
+  if (!admin) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  const body = await req.json().catch(() => null);
+  const shopId = body?.shopId;
+  if (!isUuid(shopId)) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  const db = supabaseAdmin();
+  const { data: shop } = await db.from("shops").select("id, name, autopay_status").eq("id", shopId).maybeSingle();
+  if (!shop) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
+  if (String(body?.confirm || "").trim().toLowerCase() !== shop.name.trim().toLowerCase()) {
+    return NextResponse.json({ error: "Type the shop's exact name to confirm." }, { status: 400 });
+  }
+  if (shop.autopay_status === "ACTIVE") return NextResponse.json({ error: "Cancel this shop's AutoPay first, so it isn't charged again." }, { status: 409 });
+
+  // Food photos first (files can only be removed through the storage API).
+  let photos = 0;
+  try {
+    const bucket = db.storage.from(BUCKET);
+    for (let round = 0; round < 50; round++) {
+      const { data: files } = await bucket.list(shopId, { limit: 1000 });
+      if (!files?.length) break;
+      const paths = files.map((f) => `${shopId}/${f.name}`);
+      const { error } = await bucket.remove(paths);
+      if (error) break;
+      photos += paths.length;
+      if (files.length < 1000) break;
+    }
+  } catch { /* the data below is still deleted; photos can be removed in Supabase Storage */ }
+
+  const { data, error } = await db.rpc("admin_purge_shop", { p_shop: shopId, p_new_owner: admin.id });
+  if (error) {
+    const msg = /admin_purge_shop/.test(error.message || "") ? "Run database update 028 first." : /AutoPay/i.test(error.message || "") ? "Cancel this shop's AutoPay first." : "Could not delete. Nothing was changed.";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+  await logActivity(db, admin, { action: "Deleted shop data", type: "shop", id: shopId, name: shop.name,
+    details: `${data?.orders || 0} orders, ${data?.items || 0} menu items, ${photos} photos removed. Payments to Paytoken and the signed agreement kept.` });
+  return NextResponse.json({ ok: true, orders: data?.orders || 0, items: data?.items || 0, photos });
+}

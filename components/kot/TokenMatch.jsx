@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { useTr } from "@/components/owner/OwnerShell";
 
 export async function handOver(shopId, token) {
   const { data, error } = await supabaseBrowser().rpc("hand_over", { p_shop_id: shopId, p_token: token });
@@ -10,6 +11,7 @@ export async function handOver(shopId, token) {
 
 // Counter check: type the token number the customer shows, then hand over.
 export default function TokenMatch({ shopId, onDone }) {
+  const tr = useTr();
   const [value, setValue] = useState("");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -33,16 +35,16 @@ export default function TokenMatch({ shopId, onDone }) {
     <form onSubmit={submit} className="card" style={{ marginBottom: 16 }}>
       <div className="row">
         <div style={{ marginRight: "auto" }}>
-          <div style={{ fontWeight: 800, fontSize: 18 }}>Match customer token</div>
+          <div style={{ fontWeight: 800, fontSize: 18 }}>{tr("Match customer token")}</div>
           <div className="muted te" style={{ fontSize: 14 }}>కస్టమర్ టోకెన్ నంబర్ టైప్ చేయండి</div>
         </div>
         <input ref={inputRef} value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric"
-          placeholder="Token" aria-label="Customer token number" style={{ width: 130, minHeight: 50, fontSize: 24, fontWeight: 800 }} />
-        <button className="btn-red" disabled={busy || !value} style={{ minHeight: 50 }}>Match &amp; hand over</button>
+          placeholder={tr("Token")} aria-label="Customer token number" style={{ width: 130, minHeight: 50, fontSize: 24, fontWeight: 800 }} />
+        <button className="btn-red" disabled={busy || !value} style={{ minHeight: 50 }}>{tr("Match & hand over")}</button>
       </div>
       {result && <p role="status" className={result.ok ? "okmsg" : "err"} style={{ marginBottom: 0 }}>{result.message}</p>}
       <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
-        Quick check: the green <strong>LIVE</strong> clock on the customer&apos;s phone should be ticking. A frozen screen means a screenshot.
+        {tr("Quick check: the green LIVE clock on the customer's phone should be ticking. A frozen screen means a screenshot.")}
       </p>
     </form>
   );

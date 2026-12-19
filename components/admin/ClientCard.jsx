@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle } from "lucide-react";
+import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle, Trash2 } from "lucide-react";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
 import { planState, indiaToday } from "@/lib/dates";
 import { rupees } from "@/lib/format";
@@ -137,7 +137,9 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
         {c.owner_phone && <a className="ad-btn small whatsapp" href={waTo(c.owner_phone, idle ? checkInMessage(c, idle.days) : `Hi ${c.name}, this is Paytoken.`)} target="_blank" rel="noreferrer"><MessageCircle size={14} /> {idle ? "Check in" : "WhatsApp"}</a>}
           {c.payments.length > 0 && <button className="ad-btn small" onClick={() => toggle("history")}>{panel === "history" ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Payments &amp; invoices ({c.payments.length})</button>}
         <button className="ad-btn small" onClick={() => toggle("log")}><History size={14} /> History</button>
+        <button className="ad-btn small danger" onClick={() => toggle("purge")}><Trash2 size={14} /> Delete data</button>
       </div>
+      {panel === "purge" && <PurgePanel c={c} notify={notify} reload={reload} onClose={() => setPanel("")} />}
 
       {panel === "pay" && <PaymentPanel c={c} act={act} busy={busy} close={() => setPanel("")} invoice={invoice} plans={plans} />}
       {panel === "log" && <ClientLog id={c.id} />}
@@ -325,5 +327,41 @@ function AutopayPanel({ c, act, busy, cashfree, base, notify }) {
       {!c.plan_amount && <p className="ad-muted" style={{ margin: "8px 0 0" }}>Set the plan price first (Edit).</p>}
       {!c.owner_phone && <p className="ad-muted" style={{ margin: "8px 0 0" }}>Add the owner's WhatsApp number first (Edit).</p>}
     </div>
+  );
+}
+
+// Delete a shop's data for good (it left Paytoken, or asked to be erased). Type the shop name to confirm.
+function PurgePanel({ c, notify, reload, onClose }) {
+  const api = useAdminApi("/api/admin/purge");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = async (e) => {
+    e.preventDefault();
+    if (!window.confirm(`Delete all of ${c.name}'s data now? This can't be undone.`)) return;
+    setBusy(true);
+    const r = await api("POST", { shopId: c.id, confirm: name });
+    setBusy(false);
+    if (!r.ok) return notify({ tone: "error", text: r.error || "Could not delete." });
+    notify({ tone: "ok", text: `${c.name}: ${r.orders} orders, ${r.items} menu items and ${r.photos} photos deleted.` });
+    onClose(); reload();
+  };
+  return (
+    <form className="ad-sub-panel purge-panel" onSubmit={go}>
+      <strong>Delete {c.name}&apos;s data</strong>
+      <p className="ad-muted" style={{ margin: 0 }}>
+        Use this when a shop leaves Paytoken, or asks for its data to be erased. It deletes all orders, the menu and food photos, tables and bills,
+        reservations, staff access, cash counts and contact details, and the owner can no longer open the shop.
+        It keeps only its payments to Paytoken (invoices) and the signed agreement, which the law needs you to keep.
+        Ask the shop to download its data first (Settings → Download your data). This can&apos;t be undone.
+      </p>
+      {c.autopay_status === "ACTIVE" && <p className="err" style={{ margin: 0 }}>Cancel this shop&apos;s AutoPay first.</p>}
+      <label>Type the shop name to confirm: <strong>{c.name}</strong>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={c.name} autoComplete="off" />
+      </label>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="ad-btn danger" disabled={busy || name.trim().toLowerCase() !== c.name.trim().toLowerCase() || c.autopay_status === "ACTIVE"}>{busy ? "Deleting…" : "Delete data for good"}</button>
+        <button type="button" className="ad-btn" onClick={onClose}>Cancel</button>
+      </div>
+    </form>
   );
 }

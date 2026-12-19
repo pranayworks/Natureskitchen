@@ -15,8 +15,10 @@ import PrinterPanel from "@/components/owner/PrinterPanel";
 import CashCount from "@/components/owner/CashCount";
 import * as thermal from "@/lib/thermal";
 import { kotLines } from "@/lib/receipt";
+import { useTr } from "@/components/owner/OwnerShell";
 
 export default function KotBoard({ shop }) {
+  const tr = useTr();
   const [orders, setOrders] = useState([]);
   const [unseen, setUnseen] = useState([]); // new paid tokens staff haven't acknowledged
   const [printing, setPrinting] = useState(null);
@@ -95,14 +97,14 @@ export default function KotBoard({ shop }) {
   const pending = orders.filter((o) => o.status === "paid" && !isUpcoming(o));
   const upcoming = orders.filter((o) => o.status === "paid" && isUpcoming(o)).sort((a, b) => new Date(a.pickup_at) - new Date(b.pickup_at));
   const done = orders.filter((o) => o.status === "handed_over");
-  const stats = [["Pending", pending.length], ...(upcoming.length ? [["For later today", upcoming.length]] : []), ["Handed over today", done.length], ["Paid today", rupees(orders.reduce((s, o) => s + o.amount, 0))]];
+  const stats = [[tr("Pending"), pending.length], ...(upcoming.length ? [[tr("For later today"), upcoming.length]] : []), [tr("Handed over today"), done.length], [tr("Paid today"), rupees(orders.reduce((s, o) => s + o.amount, 0))]];
 
   return (
     <>
       <div className="no-print">
         {offline && (
           <div className="kot-offline" role="alert">
-            📡 No internet. Showing orders saved at {new Date(offline).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}. New orders will appear as soon as the internet is back.
+            📡 {tr("No internet. Showing orders saved at {time}. New orders will appear as soon as the internet is back.", { time: new Date(offline).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }) })}
           </div>
         )}
         {canPrint && <PrinterPanel compact allowAuto />}
@@ -117,22 +119,22 @@ export default function KotBoard({ shop }) {
           ))}
         </div>
         {pending.length === 0 ? (
-          <p className="card muted">No pending orders. Paid orders appear here with their token number.</p>
+          <p className="card muted">{tr("No pending orders. Paid orders appear here with their token number.")}</p>
         ) : (
           <div className="grid">{pending.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={canPrint ? print : null} onDone={load} />)}</div>
         )}
         {upcoming.length > 0 && (
           <>
-            <h3 style={{ margin: "28px 0 4px" }}>⏰ For later today</h3>
-            <p className="muted" style={{ margin: "0 0 10px", fontSize: 14 }}>Already paid. Each one moves up to the list above 20 minutes before its time.</p>
+            <h3 style={{ margin: "28px 0 4px" }}>⏰ {tr("For later today")}</h3>
+            <p className="muted" style={{ margin: "0 0 10px", fontSize: 14 }}>{tr("Already paid. Each one moves up to the list above 20 minutes before its time.")}</p>
             <div className="grid">{upcoming.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={canPrint ? print : null} onDone={load} />)}</div>
           </>
         )}
-        <h3 style={{ margin: "28px 0 8px" }}>Handed over today</h3>
+        <h3 style={{ margin: "28px 0 8px" }}>{tr("Handed over today")}</h3>
         <div className="row" style={{ gap: 6 }}>
           {done.length ? done.map((o) => (
             <span key={o.id} className="btn-soft" style={{ padding: "4px 10px", borderRadius: 8, fontWeight: 600 }}>#{o.token} · {rupees(o.amount)}</span>
-          )) : <span className="muted">None yet.</span>}
+          )) : <span className="muted">{tr("None yet.")}</span>}
         </div>
       </div>
       <KotSlip order={printing} shopName={shop.name} />

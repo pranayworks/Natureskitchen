@@ -222,3 +222,25 @@ do $$ begin perform public.cash_tally_save('aaaaaaaa-0000-0000-0000-000000000001
 select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111',false) \gset
 select pg_temp.chk('the owner sees exactly one count, saved by the cashier, nobody could add a fake one', (select count(*) = 1 and bool_and(by_role = 'cashier') from public.cash_tallies));
 reset role;
+
+-- 14. Deleting a shop's data (privacy): only the server can; keeps invoices and the agreement
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111',false) \gset
+do $$ begin perform public.admin_purge_shop('aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111'); exception when others then null; end $$;
+reset role;
+select pg_temp.chk('a shop owner can''t run the delete-data function', (select count(*) > 0 from public.orders where shop_id = 'aaaaaaaa-0000-0000-0000-000000000001'));
+insert into public.client_payments (shop_id, amount) values ('aaaaaaaa-0000-0000-0000-000000000001', 899);
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false) \gset
+select (public.admin_purge_shop('aaaaaaaa-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222')->>'orders')::int > 0;
+reset role;
+select set_config('request.jwt.claim.role','authenticated',false) \gset
+select pg_temp.chk('delete data: orders, menu, tables, staff and cash counts gone; shop renamed and closed; payments kept',
+  (select count(*) = 0 from public.orders where shop_id = 'aaaaaaaa-0000-0000-0000-000000000001')
+  and (select count(*) = 0 from public.menu_items where shop_id = 'aaaaaaaa-0000-0000-0000-000000000001')
+  and (select count(*) = 0 from public.table_sessions where shop_id = 'aaaaaaaa-0000-0000-0000-000000000001')
+  and (select count(*) = 0 from public.shop_members where shop_id = 'aaaaaaaa-0000-0000-0000-000000000001')
+  and (select count(*) = 0 from public.cash_tallies where shop_id = 'aaaaaaaa-0000-0000-0000-000000000001')
+  and (select name = 'Deleted shop' and suspended and not accepting_orders and owner_phone = '' and owner_id <> '11111111-1111-1111-1111-111111111111' from public.shops where id = 'aaaaaaaa-0000-0000-0000-000000000001')
+  and (select count(*) >= 1 from public.client_payments where shop_id = 'aaaaaaaa-0000-0000-0000-000000000001'));
+select pg_temp.chk('…and shop B is untouched', (select name = 'Tea B' and not suspended from public.shops where id = 'bbbbbbbb-0000-0000-0000-000000000002'));

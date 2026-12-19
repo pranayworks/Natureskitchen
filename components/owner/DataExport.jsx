@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { downloadCsv } from "@/lib/csv";
 import { indiaToday } from "@/lib/dates";
+import { useTr } from "@/components/owner/OwnerShell";
 
 const PAGE = 1000, MAX_ROWS = 100000;
 const day = (t) => (t ? new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "");
@@ -12,6 +13,7 @@ const STATUS = { awaiting_payment: "Not paid", paid: "Paid", handed_over: "Hande
 
 // The shop's own data as spreadsheet files (open in Excel or Google Sheets). Reads only this shop's rows.
 export default function DataExport({ shop }) {
+  const tr = useTr();
   const today = indiaToday();
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
@@ -82,22 +84,22 @@ export default function DataExport({ shop }) {
 
   const Btn = ({ k, onClick, children }) => (
     <button type="button" className="btn-soft" disabled={!!busy} onClick={onClick} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-      <Download size={16} aria-hidden="true" /> {busy === k ? "Preparing…" : children}
+      <Download size={16} aria-hidden="true" /> {busy === k ? tr("Preparing…") : children}
     </button>
   );
   return (
     <div className="card" style={{ display: "grid", gap: 12 }}>
-      <h3 style={{ margin: 0 }}>Download your data</h3>
-      <p className="ad-muted" style={{ margin: 0 }}>Your orders, bills, menu and bookings as spreadsheet files (Excel or Google Sheets). This data is yours: download it any time.</p>
+      <h3 style={{ margin: 0 }}>{tr("Download your data")}</h3>
+      <p className="ad-muted" style={{ margin: 0 }}>{tr("Your orders, bills, menu and bookings as spreadsheet files (Excel or Google Sheets). This data is yours: download it any time.")}</p>
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-        <label className="row" style={{ gap: 6 }}>From <input type="date" value={from} max={today} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="row" style={{ gap: 6 }}>To <input type="date" value={to} max={today} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="row" style={{ gap: 6 }}>{tr("From")} <input type="date" value={from} max={today} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="row" style={{ gap: 6 }}>{tr("To")} <input type="date" value={to} max={today} onChange={(e) => setTo(e.target.value)} /></label>
       </div>
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        <Btn k="orders" onClick={orders}>Orders</Btn>
-        {"table_count" in shop && shop.table_count > 0 && <Btn k="bills" onClick={bills}>Table bills (GST)</Btn>}
-        {"table_count" in shop && shop.table_count > 0 && <Btn k="bookings" onClick={bookings}>Reservations</Btn>}
-        <Btn k="menu" onClick={menu}>Menu</Btn>
+        <Btn k="orders" onClick={orders}>{tr("Orders")}</Btn>
+        {"table_count" in shop && shop.table_count > 0 && <Btn k="bills" onClick={bills}>{tr("Table bills (GST)")}</Btn>}
+        {"table_count" in shop && shop.table_count > 0 && <Btn k="bookings" onClick={bookings}>{tr("Reservations")}</Btn>}
+        <Btn k="menu" onClick={menu}>{tr("Menu")}</Btn>
       </div>
       {msg && <p role="status" style={{ margin: 0, fontWeight: 600, color: msg.ok ? "var(--green, #15803d)" : "var(--red, #b91c1c)" }}>{msg.text}</p>}
     </div>

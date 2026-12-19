@@ -8,9 +8,11 @@ import PrinterPanel from "@/components/owner/PrinterPanel";
 import DataExport from "@/components/owner/DataExport";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { useTr } from "@/components/owner/OwnerShell";
 
 // Owner settings in one place: taking orders, opening hours, bill & GST, customer extras, plan.
 function Settings({ shop, reload }) {
+  const tr = useTr();
   const [items, setItems] = useState(null);
   useEffect(() => {
     supabaseBrowser().from("menu_items").select("id, name, price, available, counter_only").eq("shop_id", shop.id).order("sort_order").then(({ data }) => setItems(data || []));
@@ -24,11 +26,11 @@ function Settings({ shop, reload }) {
       <div className="card row" style={{ justifyContent: "space-between" }}>
         <label className="row" style={{ gap: 10, fontWeight: 700 }}>
           <input type="checkbox" checked={shop.accepting_orders} onChange={(e) => toggleOrders(e.target.checked)} style={{ width: 22, minHeight: 22 }} />
-          Taking QR orders now
+          {tr("Taking QR orders now")}
         </label>
         <span className="ad-muted" style={{ fontSize: 14 }}>
-          Payments: {shop.payment_mode === "test" ? "test mode (no real money)" : shop.payment_mode === "cashfree" ? "live (Cashfree)" : "live"}
-          {shop.allow_cash ? " · cash at counter allowed" : ""}
+          {tr("Payments:")} {tr(shop.payment_mode === "test" ? "test mode (no real money)" : shop.payment_mode === "cashfree" ? "live (Cashfree)" : "live")}
+          {shop.allow_cash ? tr(" · cash at counter allowed") : ""}
         </span>
       </div>
       <ShopHours shop={shop} onChange={reload} />
@@ -36,7 +38,7 @@ function Settings({ shop, reload }) {
       {(hasFeature(shop, "print") || hasFeature(shop, "tables")) && <PrinterPanel allowAuto={hasFeature(shop, "print")} />}
       {items && <GrowthSettings shop={shop} items={items} onChange={reload} />}
       <DataExport shop={shop} />
-      <p className="ad-muted" style={{ fontSize: 13 }}>Your shop agreement: <a href="/shop-agreement" target="_blank" rel="noreferrer">read it here</a>.</p>
+      <p className="ad-muted" style={{ fontSize: 13 }}>{tr("Your shop agreement:")} <a href="/shop-agreement" target="_blank" rel="noreferrer">{tr("read it here")}</a>.</p>
     </div>
   );
 }

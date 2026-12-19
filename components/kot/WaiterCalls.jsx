@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { indiaTime } from "@/lib/format";
 import { playChime } from "@/lib/kotAlert";
+import { useTr } from "@/components/owner/OwnerShell";
 
 const WHAT = { waiter: "needs a waiter", water: "wants water", bill: "wants the bill" };
 const ICON = { waiter: "🙋", water: "💧", bill: "🧾" };
@@ -10,6 +11,7 @@ const ICON = { waiter: "🙋", water: "💧", bill: "🧾" };
 // "Table 5 is calling" on the KOT screen: rings until staff tap Done.
 // Calls older than 30 minutes drop off by themselves.
 export default function WaiterCalls({ shopId }) {
+  const tr = useTr();
   const [calls, setCalls] = useState([]);
   const [busy, setBusy] = useState("");
   const known = useRef(null);
@@ -54,8 +56,8 @@ export default function WaiterCalls({ shopId }) {
     <div className="waiter-calls" role="alert">
       {calls.map((c) => (
         <div key={c.id} className="waiter-call">
-          <span>{ICON[c.reason] || "🙋"} Table {c.table_no} {WHAT[c.reason] || WHAT.waiter}<small>Called at {indiaTime(c.created_at)}</small></span>
-          <button disabled={busy === c.id} onClick={() => done(c)}>Done ✓</button>
+          <span>{ICON[c.reason] || "🙋"} {tr("Table {n}", { n: c.table_no })} {tr(WHAT[c.reason] || WHAT.waiter)}<small>{tr("Called at {time}", { time: indiaTime(c.created_at) })}</small></span>
+          <button disabled={busy === c.id} onClick={() => done(c)}>{tr("Done ✓")}</button>
         </div>
       ))}
     </div>

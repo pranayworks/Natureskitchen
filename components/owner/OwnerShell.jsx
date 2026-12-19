@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, ClipboardList, Armchair, CalendarClock, BookOpen, BarChart3, QrCode, Users, Settings, LogOut, Menu, X, ExternalLink, Store, Lock, Languages } from "lucide-react";
@@ -7,10 +7,16 @@ import Logo from "@/components/brand/Logo";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { hasFeature } from "@/lib/features";
 import { OWNER_TEXT, PAGES } from "@/lib/ownerText";
+import { translate } from "@/lib/ownerTe";
 
 const ICONS = { overview: LayoutDashboard, kot: ClipboardList, tables: Armchair, reservations: CalendarClock, menu: BookOpen, report: BarChart3, qr: QrCode, staff: Users, settings: Settings };
 const LangCtx = createContext({ lang: "en", w: OWNER_TEXT.en });
 export const useOwnerText = () => useContext(LangCtx);
+// tr("English text", { values }) → Telugu when the owner picked తెలుగు (see lib/ownerTe.js), else the English.
+export function useTr() {
+  const { lang } = useContext(LangCtx);
+  return useCallback((s, v) => translate(lang, s, v), [lang]);
+}
 
 // Frame for every shop page: sidebar with the pages this person's role can use, top bar with the page title.
 export default function OwnerShell({ shop, page, actions, children }) {

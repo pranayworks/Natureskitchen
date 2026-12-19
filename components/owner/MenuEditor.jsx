@@ -5,8 +5,10 @@ import { BUSINESS_TYPES } from "@/lib/businessTypes";
 import MenuRow from "@/components/owner/MenuRow";
 import DietQuickMark from "@/components/owner/DietQuickMark";
 import { hasFeature } from "@/lib/features";
+import { useTr } from "@/components/owner/OwnerShell";
 
 export default function MenuEditor({ shop, onShopChange }) {
+  const tr = useTr();
   const [items, setItems] = useState(null);
   const [form, setForm] = useState({ name: "", category: "Tea", price: "", diet: "" });
   const [error, setError] = useState("");
@@ -42,7 +44,7 @@ export default function MenuEditor({ shop, onShopChange }) {
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <p className="ad-muted" style={{ margin: 0 }}>Changes show on the customer menu at once. Add a food photo to each dish (tap "+ Photo": camera or gallery). Mark each dish veg or non-veg so customers can filter; tick &quot;Ask spice level&quot; for biryani and curries.{hasFeature(shop, "stock") ? " Set today's stock and the item goes sold out by itself when it runs out." : ""}</p>
+      <p className="ad-muted" style={{ margin: 0 }}>{tr("Changes show on the customer menu at once.")} {tr("Add a food photo to each dish (tap \"+ Photo\": camera or gallery). Mark each dish veg or non-veg so customers can filter; tick \"Ask spice level\" for biryani and curries.")}{hasFeature(shop, "stock") ? tr(" Set today's stock and the item goes sold out by itself when it runs out.") : ""}</p>
       {error && <p className="err">{error}</p>}
       {items?.length === 0 && (
         <div className="card">
@@ -60,13 +62,13 @@ export default function MenuEditor({ shop, onShopChange }) {
         </div>
       )}
       <form onSubmit={add} className="card row">
-        <input placeholder="Item name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ flex: "2 1 180px" }} />
-        <input placeholder="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} style={{ flex: "1 1 120px" }} />
-        <input placeholder="Price ₹" inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} style={{ flex: "1 1 90px" }} />
+        <input placeholder={tr("Item name")} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ flex: "2 1 180px" }} />
+        <input placeholder={tr("Category")} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} style={{ flex: "1 1 120px" }} />
+        <input placeholder={tr("Price ₹")} inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} style={{ flex: "1 1 90px" }} />
         <select value={form.diet} onChange={(e) => setForm({ ...form, diet: e.target.value })} aria-label="Veg or non-veg" style={{ flex: "1 1 110px" }}>
-          <option value="">Veg / non-veg?</option><option value="veg">Veg</option><option value="nonveg">Non-veg</option><option value="egg">Egg</option>
+          <option value="">{tr("Veg / non-veg?")}</option><option value="veg">{tr("Veg")}</option><option value="nonveg">{tr("Non-veg")}</option><option value="egg">{tr("Egg")}</option>
         </select>
-        <button className="btn-red" style={{ flex: "1 1 110px" }}>Add item</button>
+        <button className="btn-red" style={{ flex: "1 1 110px" }}>{tr("Add item")}</button>
       </form>
     </div>
   );
