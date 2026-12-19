@@ -1,0 +1,18 @@
+{
+  "id": "008-token-vs-shouting",
+  "title": "Token vs shouting (before vs after hook)",
+  "scenes": [
+    { "type": "hook", "bg": "red", "emoji": "📢", "main": "\"అన్నా, నా tea?\"\nరోజూ ఇదే గోలా?", "sub": "Before 😩 vs After 😌",
+      "voice": "అన్నా, నా tea ఎక్కడ? Rush లో అందరూ ఇలాగే అరుస్తున్నారా?" },
+    { "type": "phone", "screen": "token-te.png", "main": "After: Token # వస్తుంది", "sub": "Pay చేయగానే phone లో ✓", "sfx": "ding",
+      "voice": "Paytoken తో pay చేయగానే, customer phone లో token number వస్తుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Counter screen లో\nToken # + order", "sub": "Ready → Hand over ✓",
+      "voice": "Counter screen లో token number, order రెండూ కనిపిస్తాయి." },
+    { "type": "list", "main": "Before vs After", "items": ["❌ అరుపులు, confusion", "❌ ఎవరిది ఏ tea?", "✅ Token number పిలిస్తే చాలు", "✅ Calm counter"],
+      "voice": "Token number పిలిచి ఇచ్చేయండి. అరుపులు లేవు, confusion లేదు." },
+    { "type": "cta", "main": "Rush లో అలిసిపోయే\nshop అన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Rush లో అలిసిపోయే shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "\"అన్నా, నా tea?\" అరుపులు రోజూనా? 📢\nPaytoken: pay చేయగానే token number → counter screen లో token + order → number పిలిచి ఇచ్చేయండి.\n\nమీ shop లో రోజుకు ఎన్ని సార్లు \"నా order ఎక్కడ?\" అని అడుగుతారు? Comment చేయండి 👇\nమీకు తెలిసిన tea shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #TokenSystem #QROrdering #UPI #TeluguReels #Telangana #ChaiLovers"
+}
