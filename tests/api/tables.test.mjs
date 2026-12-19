@@ -113,8 +113,10 @@ test("Call waiter: rings once per table and reason, is limited per phone, and on
   assert.equal((await call({ table: 1 })).json.code, "badTable", "no calls without table ordering");
 });
 
-test("order for later: a valid time is saved; bad times and shops without the feature are refused", async () => {
-  const slot = pickupSlots(db.shops[0])[1].toISOString();
+test("order for later: a valid time is saved; bad times and shops without the feature are refused", async (t) => {
+  const slots = pickupSlots(db.shops[0]);
+  if (!slots.length) return t.skip("late night: no later times left today"); // runs fully during the day
+  const slot = slots[Math.min(1, slots.length - 1)].toISOString();
   const r = await place({ pickupAt: slot });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(db.orders.at(-1).pickup_at, slot);
