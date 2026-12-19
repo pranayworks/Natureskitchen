@@ -4,6 +4,8 @@ import ShopFrame from "@/components/owner/ShopFrame";
 import ShopHours from "@/components/owner/ShopHours";
 import GrowthSettings from "@/components/owner/GrowthSettings";
 import BillSettings from "@/components/owner/BillSettings";
+import PrinterPanel from "@/components/owner/PrinterPanel";
+import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
 // Owner settings in one place: taking orders, opening hours, bill & GST, customer extras, plan.
@@ -30,6 +32,7 @@ function Settings({ shop, reload }) {
       </div>
       <ShopHours shop={shop} onChange={reload} />
       <BillSettings shop={shop} onChange={reload} />
+      {(hasFeature(shop, "print") || hasFeature(shop, "tables")) && <PrinterPanel allowAuto={hasFeature(shop, "print")} />}
       {items && <GrowthSettings shop={shop} items={items} onChange={reload} />}
       <p className="ad-muted" style={{ fontSize: 13 }}>Your shop agreement: <a href="/shop-agreement" target="_blank" rel="noreferrer">read it here</a>.</p>
     </div>

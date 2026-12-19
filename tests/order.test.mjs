@@ -97,7 +97,8 @@ test("price list helpers", async () => {
   const busy = { key: "busy", name: "Busy shop", monthly_price: 499, yearly_price: 4990 };
   assert.equal(planTitle(busy, "yearly"), "Busy shop · Yearly");
   assert.equal(planPrice(busy, "monthly"), 499);
-  assert.equal(planPrice(DEFAULT_PLANS[0], "monthly"), null, "no price yet means 'price on request'");
+  assert.equal(planPrice({ ...DEFAULT_PLANS[0], monthly_price: null }, "monthly"), null, "no price yet means 'price on request'");
+  assert.deepEqual(DEFAULT_PLANS.map((p) => p.monthly_price), [899, 1499, 2999, 299]);
   assert.equal(planOf("Busy shop · Monthly", [{ name: "Busy" }, busy]).key, "busy", "longest matching name wins");
   assert.equal(planOf("Monthly", [busy]), null);
   assert.equal(monthlyValue(4999, "yearly"), 417);

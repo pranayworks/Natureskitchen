@@ -63,9 +63,9 @@ test("before the database update, the website and admin still get the starting p
   const r = await call("GET");
   assert.equal(r.status, 200);
   assert.equal(r.json.fromDatabase, false);
-  assert.deepEqual(r.json.plans.map((p) => p.key), ["chai", "busy", "founding"]);
+  assert.deepEqual(r.json.plans.map((p) => p.key), ["chai", "busy", "pro", "founding"]);
   const site = await getPlans({ website: true });
-  assert.deepEqual(site.plans.map((p) => p.key), ["chai", "busy"], "the founding offer is hidden from the website by default");
+  assert.deepEqual(site.plans.map((p) => p.key), ["chai", "busy", "pro"], "the founding offer is hidden from the website by default");
 });
 
 test("a plan chosen on the website is saved with the demo request; fake plans are ignored", async () => {

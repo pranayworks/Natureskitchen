@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import * as thermal from "@/lib/thermal";
+import { billLines } from "@/lib/receipt";
 import { rupees, indiaTime } from "@/lib/format";
 import { useOwnerText } from "@/components/owner/OwnerShell";
 import WaiterCalls from "@/components/kot/WaiterCalls";
@@ -77,10 +79,26 @@ export default function TableBoard({ shop }) {
   };
 
   const printBill = async (t) => {
+    // Thermal printer connected on this device: print straight to it, no pop-up.
+    if (thermal.status().connected) {
+      const b = await rpc("table_bill", { p_session: t.s.id });
+      if (!b) return;
+      if (await thermal.printLines(billLines(b))) return setMsg({ ok: true, text: `Bill printed for ${w.table(t.n)}.` });
+      setMsg({ ok: false, text: "Printer not reachable. Opening the normal print screen." });
+      window.open(`/dashboard/${shop.id}/bill/${t.s.id}?print=1`, "_blank");
+      return;
+    }
     const win = window.open("", "_blank"); // open now, so the browser doesn't block the pop-up
     const b = await rpc("table_bill", { p_session: t.s.id }, `Bill printed for ${w.table(t.n)}.`);
     if (b && win) win.location.href = `/dashboard/${shop.id}/bill/${t.s.id}?print=1`;
     else if (win) win.close();
+  };
+  const reprintPaid = async (t) => {
+    if (thermal.status().connected) {
+      const { data } = await supabaseBrowser().rpc("table_bill_data", { p_session: t.s.id });
+      if (data && (await thermal.printLines(billLines(data)))) return setMsg({ ok: true, text: `Bill printed for ${w.table(t.n)}.` });
+    }
+    window.open(`/dashboard/${shop.id}/bill/${t.s.id}?print=1`, "_blank");
   };
   const settle = (t, method) => {
     if (!window.confirm(`${w.table(t.n)}: received ${rupees(t.amount)} by ${method.toUpperCase()}?`)) return;
@@ -145,7 +163,7 @@ export default function TableBoard({ shop }) {
                   {(sel.state === "open" || sel.state === "billed") && sel.os.length > 0 && (
                     <button type="button" className="ad-btn" disabled={busy} onClick={() => printBill(sel)}>🧾 {sel.state === "billed" ? w.reprint : w.printBill}</button>
                   )}
-                  {sel.state === "paid" && <a className="ad-btn" href={`/dashboard/${shop.id}/bill/${sel.s.id}?print=1`} target="_blank" rel="noreferrer">🧾 {w.reprint}</a>}
+                  {sel.state === "paid" && <button type="button" className="ad-btn" onClick={() => reprintPaid(sel)}>🧾 {w.reprint}</button>}
                   {canPay && (sel.state === "open" || sel.state === "billed") && sel.os.length > 0 && (
                     <div className="tb-pay">
                       <span>{w.takePay}:</span>

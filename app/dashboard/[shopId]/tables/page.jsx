@@ -6,6 +6,7 @@ import Locked from "@/components/owner/Locked";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import TableBoard from "@/components/owner/TableBoard";
+import PrinterPanel from "@/components/owner/PrinterPanel";
 
 // Tables page: the live floor plan, and (for the owner or manager) table count and QR codes.
 function Tables({ shop, reload }) {
@@ -15,6 +16,7 @@ function Tables({ shop, reload }) {
   return (
     <div style={{ display: "grid", gap: 18 }}>
       <TableBoard shop={shop} />
+      <div className="no-print"><PrinterPanel compact /></div>
       {canSetup && (
         <div className="no-print">
           <button type="button" className="ad-btn" onClick={() => setSetup((v) => !v)}>{setup ? "Hide table setup" : "⚙️ Number of tables & table QR codes"}</button>

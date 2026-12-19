@@ -11,6 +11,9 @@ import NewOrderAlert from "@/components/kot/NewOrderAlert";
 import SoldOutPanel from "@/components/kot/SoldOutPanel";
 import WaiterCalls from "@/components/kot/WaiterCalls";
 import { isUpcoming } from "@/lib/schedule";
+import PrinterPanel from "@/components/owner/PrinterPanel";
+import * as thermal from "@/lib/thermal";
+import { kotLines } from "@/lib/receipt";
 
 export default function KotBoard({ shop }) {
   const [orders, setOrders] = useState([]);
@@ -19,6 +22,19 @@ export default function KotBoard({ shop }) {
   const seen = useRef(null);
   const [offline, setOffline] = useState(null); // time of the last good refresh while the internet is down
   const cacheKey = `pt_kot_${shop.id}`;
+  const canPrint = hasFeature(shop, "print");
+  // Orders already printed by themselves on this device today, so a reload doesn't print them twice.
+  const printedKey = `pt_printed_${shop.id}`;
+  const printed = () => { try { const v = JSON.parse(localStorage.getItem(printedKey) || "null"); return v?.day === indiaToday() ? v.ids : []; } catch { return []; } };
+  const markPrinted = (id) => { try { localStorage.setItem(printedKey, JSON.stringify({ day: indiaToday(), ids: [...printed(), id].slice(-400) })); } catch {} };
+  const autoPrint = async (list) => {
+    const done = new Set(printed());
+    for (const o of list) {
+      if (done.has(o.id)) continue;
+      if (!(await thermal.printLines(kotLines(o, shop.name)))) return; // printer away: staff can tap Print
+      markPrinted(o.id);
+    }
+  };
 
   const load = useCallback(async () => {
     let data = null, failed = false;
@@ -50,7 +66,8 @@ export default function KotBoard({ shop }) {
     const stillPaid = new Set(list.filter((o) => o.status === "paid").map((o) => o.token));
     setUnseen((u) => [...u.filter((t) => stillPaid.has(t)), ...fresh.map((o) => o.token)]);
     setOrders(list);
-  }, [shop.id, cacheKey]);
+    if (fresh.length && canPrint && thermal.saved().auto) autoPrint(fresh);
+  }, [shop.id, cacheKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
@@ -65,7 +82,9 @@ export default function KotBoard({ shop }) {
     return () => { sb.removeChannel(channel); clearInterval(poll); window.removeEventListener("online", load); window.removeEventListener("offline", load); };
   }, [shop.id, load]);
 
-  const print = (o) => {
+  // Thermal printer first (no print screen); the normal browser print when none is connected.
+  const print = async (o) => {
+    if (await thermal.printLines(kotLines(o, shop.name))) { markPrinted(o.id); return; }
     setPrinting(o);
     setTimeout(() => window.print(), 60);
   };
@@ -85,6 +104,7 @@ export default function KotBoard({ shop }) {
             📡 No internet. Showing orders saved at {new Date(offline).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}. New orders will appear as soon as the internet is back.
           </div>
         )}
+        {canPrint && <PrinterPanel compact allowAuto />}
         <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
         {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
         <TokenMatch shopId={shop.id} onDone={load} />
@@ -97,13 +117,13 @@ export default function KotBoard({ shop }) {
         {pending.length === 0 ? (
           <p className="card muted">No pending orders. Paid orders appear here with their token number.</p>
         ) : (
-          <div className="grid">{pending.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={hasFeature(shop, "print") ? print : null} onDone={load} />)}</div>
+          <div className="grid">{pending.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={canPrint ? print : null} onDone={load} />)}</div>
         )}
         {upcoming.length > 0 && (
           <>
             <h3 style={{ margin: "28px 0 4px" }}>⏰ For later today</h3>
             <p className="muted" style={{ margin: "0 0 10px", fontSize: 14 }}>Already paid. Each one moves up to the list above 20 minutes before its time.</p>
-            <div className="grid">{upcoming.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={hasFeature(shop, "print") ? print : null} onDone={load} />)}</div>
+            <div className="grid">{upcoming.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={canPrint ? print : null} onDone={load} />)}</div>
           </>
         )}
         <h3 style={{ margin: "28px 0 8px" }}>Handed over today</h3>

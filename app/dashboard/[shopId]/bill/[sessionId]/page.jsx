@@ -2,6 +2,8 @@
 import { use, useEffect, useState } from "react";
 import { useOwner } from "@/components/owner/useOwner";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import * as thermal from "@/lib/thermal";
+import { billLines } from "@/lib/receipt";
 
 const money = (n) => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = (t) => new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -12,6 +14,9 @@ export default function BillPage({ params }) {
   const user = useOwner();
   const [bill, setBill] = useState(null);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [direct, setDirect] = useState(false);
+  useEffect(() => { setDirect(!!thermal.saved().kind && thermal.canDirect()); }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -29,7 +34,9 @@ export default function BillPage({ params }) {
     <main className="bill-page">
       <div className="bill-tools no-print">
         <a className="btn btn-soft" href={`/dashboard/${shopId}/tables`}>← Tables</a>
-        <button className="btn btn-red" onClick={() => window.print()}>🖨️ Print bill</button>
+        {direct && <button className="btn btn-red" onClick={async () => setNote((await thermal.printLines(billLines(bill))) ? "Sent to the receipt printer." : "Receipt printer not reachable. Use Print bill, or set up the printer on the Tables or Live orders page.")}>🖨️ Receipt printer</button>}
+        <button className={direct ? "btn btn-soft" : "btn btn-red"} onClick={() => window.print()}>Print bill</button>
+        {note && <span role="status" style={{ fontWeight: 600 }}>{note}</span>}
       </div>
       <article className="bill" aria-label="Bill">
         <header>
