@@ -16,6 +16,7 @@ import UsualBanner from "@/components/customer/UsualBanner";
 import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
 import { searchItems } from "@/lib/suggest";
+import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 const usualKey = (shopId) => `nk_usual_${shopId}`;
 
@@ -133,7 +134,7 @@ export default function CustomerMenu({ params }) {
   };
 
   if (error) return <main className="wrap" style={{ padding: 40 }}><p className="err">{error === "notfound" ? t.shopNotFound : t.err.failed}</p></main>;
-  if (!data) return <main className="wrap" style={{ padding: 40 }}><p className="muted">{t.loading}</p></main>;
+  if (!data) return <PaytokenLoader label={t.loading} />;
   const { shop, popular = [], suggest, hours } = data;
   const suggested = (suggest?.ids || []).map((id) => byId.get(id)).filter(Boolean);
   const dietOk = (i) => !diet || (diet === "veg" ? i.diet === "veg" : i.diet === "nonveg" || i.diet === "egg");

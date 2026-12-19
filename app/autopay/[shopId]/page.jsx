@@ -4,6 +4,7 @@ import { use, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Logo from "@/components/brand/Logo";
 import { openAutopayCheckout } from "@/lib/cashfreeCheckout";
+import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 const niceDate = (d) => (d ? new Date(`${d}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -78,5 +79,5 @@ function AutopayInner({ shopId }) {
 
 export default function AutopayPage({ params }) {
   const { shopId } = use(params);
-  return <Suspense fallback={<p className="muted" style={{ padding: 40 }}>Loading…</p>}><AutopayInner shopId={shopId} /></Suspense>;
+  return <Suspense fallback={<PaytokenLoader />}><AutopayInner shopId={shopId} /></Suspense>;
 }

@@ -10,6 +10,7 @@ import LiveClock from "@/components/customer/LiveClock";
 import Feedback from "@/components/customer/Feedback";
 import PayBill from "@/components/customer/PayBill";
 import { slotLabel } from "@/lib/schedule";
+import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 // Buzz and chime once when the order becomes ready.
 function announceReady() {
@@ -86,7 +87,7 @@ function TokenView({ orderId }) {
   }, [o]);
 
   if (error) return <p className="err">{t.notFound}</p>;
-  if (!o) return <p className="muted">{t.loading}</p>;
+  if (!o) return <PaytokenLoader label={t.loading} />;
 
   const step = o.status === "handed_over" ? 4 : o.status === "paid" ? (o.ready ? 3 : 2) : 0;
   const cash = o.paymentMode === "cash";
@@ -198,7 +199,7 @@ export default function TokenPage({ params }) {
   const { orderId } = use(params);
   return (
     <main className="wrap" style={{ maxWidth: 440, padding: "28px 16px" }}>
-      <Suspense fallback={<p className="muted">Loading…</p>}>
+      <Suspense fallback={<PaytokenLoader />}>
         <TokenView orderId={orderId} />
       </Suspense>
     </main>

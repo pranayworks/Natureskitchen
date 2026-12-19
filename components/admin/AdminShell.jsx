@@ -7,6 +7,7 @@ import { LayoutDashboard, Store, Inbox, Footprints, Megaphone, Star, LogOut, Men
 import RenewalAlert from "./RenewalAlert";
 import { useOwner } from "@/components/owner/useOwner";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 const NAV = [
   ["/admin", "Overview", LayoutDashboard],
@@ -26,7 +27,7 @@ export default function AdminShell({ title, subtitle, actions, children }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
 
-  if (!user) return <div className="ad-root ad-loading">Loading…</div>;
+  if (!user) return <div className="ad-root"><PaytokenLoader /></div>;
   return (
     <div className="ad-root">
       <aside className={`ad-side${open ? " open" : ""}`}>

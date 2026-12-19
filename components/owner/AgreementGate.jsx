@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import AgreementText from "@/components/AgreementText";
 import { planSummary } from "@/lib/agreement";
+import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 const call = async (shopId, method, body) => {
   const { data } = await supabaseBrowser().auth.getSession();
@@ -27,7 +28,7 @@ export default function AgreementGate({ shop, children }) {
   }, [shop.id]);
   useEffect(() => { check(); }, [check]);
 
-  if (!state) return <p className="muted">Loading…</p>;
+  if (!state) return <PaytokenLoader />;
   if (!state.needed) return children;
 
   const submit = async (e) => {

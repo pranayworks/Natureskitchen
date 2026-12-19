@@ -3,6 +3,7 @@ import { useOwner } from "@/components/owner/useOwner";
 import OwnerHeader from "@/components/owner/OwnerHeader";
 import { supabaseConfigured } from "@/lib/supabaseBrowser";
 import { usePathname } from "next/navigation";
+import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 function NotSetUp() {
   return (
@@ -22,7 +23,7 @@ export default function DashboardFrame({ children }) {
 function Signed({ children }) {
   const user = useOwner();
   const path = usePathname();
-  if (!user) return <main className="wrap" style={{ padding: 40 }}><p className="muted">Loading…</p></main>;
+  if (!user) return <PaytokenLoader />;
   if (path !== "/dashboard") return children; // shop pages have their own sidebar frame
   return (
     <>
