@@ -1,5 +1,6 @@
 "use client";
 // Small shared building blocks for the team console.
+import { useEffect } from "react";
 
 export function Stat({ icon: Icon, label, value, hint, tone }) {
   return (
@@ -42,6 +43,22 @@ export function Empty({ icon: Icon, title, children }) {
 export function Progress({ value, max }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return <div className="ad-progress" role="progressbar" aria-valuenow={value} aria-valuemax={max}><span style={{ width: `${pct}%` }} /></div>;
+}
+
+// A message that pops up at the bottom of the screen after Save, wherever you have scrolled to.
+export function Toast({ msg, onClose }) {
+  useEffect(() => {
+    if (!msg) return undefined;
+    const id = setTimeout(onClose, msg.tone === "error" ? 12000 : 6000);
+    return () => clearTimeout(id);
+  }, [msg, onClose]);
+  if (!msg) return null;
+  return (
+    <div className={`ad-toast tone-${msg.tone}`} role={msg.tone === "error" ? "alert" : "status"}>
+      <span>{msg.tone === "error" ? "⚠️ " : msg.tone === "ok" ? "✅ " : ""}{msg.text}</span>
+      <button type="button" onClick={onClose} aria-label="Close message">✕</button>
+    </div>
+  );
 }
 
 export function Notice({ tone = "info", children }) {

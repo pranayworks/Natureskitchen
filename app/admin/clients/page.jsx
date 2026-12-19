@@ -4,7 +4,7 @@ import { Plus, Download, Search, Store, IndianRupee, AlertTriangle, Wallet, X } 
 import AdminShell from "@/components/admin/AdminShell";
 import AddClient from "@/components/admin/AddClient";
 import ClientCard, { clientState, STATE, idleInfo } from "@/components/admin/ClientCard";
-import { Panel, Empty, Notice, Stat } from "@/components/admin/ui";
+import { Panel, Empty, Notice, Toast, Stat } from "@/components/admin/ui";
 import { useAdminApi } from "@/components/admin/useAdminApi";
 import { useOwner } from "@/components/owner/useOwner";
 import { rupees } from "@/lib/format";
@@ -24,6 +24,7 @@ export default function ClientsPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState(null);
+  const closeMsg = useCallback(() => setMsg(null), []);
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
@@ -70,7 +71,7 @@ export default function ClientsPage() {
         <button className="ad-btn primary" onClick={() => setAdding((v) => !v)}>{adding ? <X size={16} /> : <Plus size={16} />} {adding ? "Close" : "New client"}</button>
       </>}>
       {error && <Notice tone="error">{error}</Notice>}
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <Toast msg={msg} onClose={closeMsg} />
       {!data && !error && <p className="ad-muted">Loading…</p>}
       {data && (
         <>

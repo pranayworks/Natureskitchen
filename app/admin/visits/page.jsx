@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Download, Search, Phone, MessageCircle, Pencil, Trash2, CalendarCheck, Footprints, MapPin, CalendarClock, Target, X, History } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
-import { Panel, Empty, Progress, Notice, Badge, Stat } from "@/components/admin/ui";
+import { Panel, Empty, Progress, Notice, Toast, Badge, Stat } from "@/components/admin/ui";
 import { useAdminApi } from "@/components/admin/useAdminApi";
 import { useOwner } from "@/components/owner/useOwner";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
@@ -22,6 +22,7 @@ export default function VisitsPage() {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState(null);
+  const closeMsg = useCallback(() => setMsg(null), []);
   const [filter, setFilter] = useState("open");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
@@ -78,7 +79,7 @@ export default function VisitsPage() {
         <button className="ad-btn primary" onClick={() => setAdding((v) => !v)}>{adding ? <X size={16} /> : <Plus size={16} />} {adding ? "Close" : "Add shop"}</button>
       </>}>
       {error && <Notice tone="error">{error}</Notice>}
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <Toast msg={msg} onClose={closeMsg} />
       {!d && !error && <p className="ad-muted">Loading…</p>}
       {d && (
         <>

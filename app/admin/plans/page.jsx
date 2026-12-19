@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Tags, Plus, Save, ArrowUp, ArrowDown, Archive, RotateCcw, ExternalLink, Eye, EyeOff, Star, X } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
-import { Panel, Empty, Notice, Badge } from "@/components/admin/ui";
+import { Panel, Empty, Notice, Toast, Badge } from "@/components/admin/ui";
 import { useAdminApi } from "@/components/admin/useAdminApi";
 import { useOwner } from "@/components/owner/useOwner";
 import { rupees } from "@/lib/format";
@@ -21,6 +21,7 @@ export default function PlansPage() {
   const [d, setD] = useState(null);
   const [clients, setClients] = useState([]);
   const [msg, setMsg] = useState(null);
+  const closeMsg = useCallback(() => setMsg(null), []);
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
@@ -51,7 +52,7 @@ export default function PlansPage() {
         <a className="ad-btn" href="/pricing" target="_blank" rel="noreferrer"><ExternalLink size={16} /> View on website</a>
         <button className="ad-btn primary" onClick={() => setAdding((v) => !v)} disabled={d && !d.fromDatabase}>{adding ? <X size={16} /> : <Plus size={16} />} {adding ? "Close" : "New plan"}</button>
       </>}>
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <Toast msg={msg} onClose={closeMsg} />
       {d && !d.fromDatabase && <Notice tone="warn">These are the starting plans. To edit them, run the latest database update (paytoken-update-plans.sql) in Supabase.</Notice>}
       {!d && !msg && <p className="ad-muted">Loading…</p>}
       {d && (

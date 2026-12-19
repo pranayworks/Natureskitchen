@@ -137,6 +137,7 @@ export async function POST(req) {
     // Plan details added by later database updates are skipped (not fatal) if that update hasn't been run yet.
     const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features", ...AUTOPAY_COLS]);
     if (error && missingColumn(error)) return fail("Run the latest database update in Supabase (paytoken-update-all-pending.sql) to use this.", 400);
+    if (error && /features_check/.test(error.message || "")) return fail("Run the latest database update in Supabase (paytoken-update-021-new-features.sql) to use Table ordering and Order for later.", 400);
     if (error) return fail(error.message.includes("slug") ? "That short link is taken or not allowed" : "Could not save", 400);
     if (logAs) await log(logAs, logDetails);
     return NextResponse.json({ ok: true, ...ok });
@@ -298,6 +299,7 @@ async function createClient(db, b) {
     owner_phone: b.ownerPhone || "", admin_note: cleanText(b.note, 500),
     ...(b.billingCycle === "yearly" ? { billing_cycle: "yearly" } : {}),
   }, ["billing_cycle", "plan_key", "features"]);
+  if (error && /features_check/.test(error.message || "")) return fail("Run the latest database update in Supabase (paytoken-update-021-new-features.sql) to use Table ordering and Order for later, or untick them for now.", 400);
   if (error) return fail("Could not create the shop", 500);
 
   if (b.starterMenu !== false && BUSINESS_TYPES[type].menu.length) {

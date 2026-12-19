@@ -212,7 +212,7 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
   const submit = async (e) => {
     e.preventDefault();
     if (f.paymentMode === "cashfree" && c.payment_mode !== "cashfree" && !confirm(live ? "Switch this shop to LIVE payments? Customers will pay real money." : "Switch this shop to Cashfree TEST payments? Only Cashfree test payments work, no real money.")) return;
-    const r = await act({ action: "update", ...f, planAmount: Number(f.planAmount || 0) }, () => `${c.name} saved.`);
+    const r = await act({ action: "update", ...f, planAmount: Number(f.planAmount || 0) }, () => `${c.name} saved. The owner sees the change when they reload their page.`);
     if (r) close();
   };
   return (

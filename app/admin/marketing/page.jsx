@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Download, Megaphone, Wallet, Users, Target, IndianRupee, Globe, Trash2, Pencil, X, BarChart3 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
-import { Panel, Empty, Notice, Stat, Badge } from "@/components/admin/ui";
+import { Panel, Empty, Notice, Toast, Stat, Badge } from "@/components/admin/ui";
 import { useAdminApi } from "@/components/admin/useAdminApi";
 import { useOwner } from "@/components/owner/useOwner";
 import { CHANNELS, labelOf } from "@/lib/salesConfig";
@@ -20,6 +20,7 @@ export default function MarketingPage() {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState(null);
+  const closeMsg = useCallback(() => setMsg(null), []);
   const [range, setRange] = useState("month");
   const [form, setForm] = useState(null); // null | {} (new) | activity (edit)
 
@@ -67,7 +68,7 @@ export default function MarketingPage() {
         <button className="ad-btn primary" onClick={() => setForm(form ? null : {})}>{form ? <X size={16} /> : <Plus size={16} />} {form ? "Close" : "Log activity"}</button>
       </>}>
       {error && <Notice tone="error">{error}</Notice>}
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <Toast msg={msg} onClose={closeMsg} />
       {!d && !error && <p className="ad-muted">Loading…</p>}
       {d && (
         <>

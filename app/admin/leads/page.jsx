@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, Search, Phone, MessageCircle, Inbox, CalendarClock, Handshake, Footprints, MapPin, Clock } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
-import { Panel, Empty, Notice, Badge, Stat } from "@/components/admin/ui";
+import { Panel, Empty, Notice, Toast, Badge, Stat } from "@/components/admin/ui";
 import { useAdminApi } from "@/components/admin/useAdminApi";
 import { useOwner } from "@/components/owner/useOwner";
 import { downloadCsv } from "@/lib/csv";
@@ -24,6 +24,7 @@ export default function LeadsPage() {
   const [leads, setLeads] = useState(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState(null);
+  const closeMsg = useCallback(() => setMsg(null), []);
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
 
@@ -60,7 +61,7 @@ export default function LeadsPage() {
     <AdminShell title="Demo requests" subtitle="People who booked a demo or referred a shop on the website."
       actions={<button className="ad-btn" onClick={exportCsv} disabled={!shown.length}><Download size={16} /> Export</button>}>
       {error && <Notice tone="error">{error}</Notice>}
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <Toast msg={msg} onClose={closeMsg} />
       {!leads && !error && <p className="ad-muted">Loading…</p>}
       {leads && (
         <>

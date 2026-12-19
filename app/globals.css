@@ -548,3 +548,13 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .table-qr h4 { margin: 0 0 4px; font-size: 22px; }
 .table-qr img { width: 100%; max-width: 170px; display: block; margin: 6px auto; }
 .table-qr p { margin: 0; font-size: 13px; }
+
+/* Team console: save messages pop up at the bottom, wherever you are on the page */
+.ad-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 12px;
+  max-width: min(92vw, 640px); padding: 12px 14px 12px 16px; border-radius: 12px; font-weight: 600; font-size: 15px; line-height: 1.4;
+  background: #0f172a; color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); animation: toastin .2s ease-out; }
+.ad-toast.tone-ok { background: #065f46; }
+.ad-toast.tone-error { background: #b91c1c; }
+.ad-toast button { background: transparent; color: inherit; border: 0; font-size: 16px; min-height: 32px; padding: 0 6px; cursor: pointer; }
+@keyframes toastin { from { opacity: 0; transform: translate(-50%, 10px); } }
+@media (prefers-reduced-motion: reduce) { .ad-toast { animation: none; } }

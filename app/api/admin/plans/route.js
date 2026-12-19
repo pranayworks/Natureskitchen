@@ -30,7 +30,7 @@ export async function POST(req) {
   if (!b || typeof b.action !== "string") return fail("Invalid request");
   const db = supabaseAdmin();
   const now = new Date().toISOString();
-  const needTable = (error) => fail(error?.code === "42P01" || /plans/.test(error?.message || "") && /does not exist/.test(error?.message || "")
+  const needTable = (error) => /unlocks_check/.test(error?.message || "") ? fail("Run the latest database update in Supabase (paytoken-update-021-new-features.sql) to use Table ordering and Order for later.") : fail(error?.code === "42P01" || /plans/.test(error?.message || "") && /does not exist/.test(error?.message || "")
     ? "Run the latest database update in Supabase first, then try again." : "Could not save", 500);
 
   if (b.action === "create") {
