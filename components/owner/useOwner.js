@@ -27,7 +27,17 @@ export function useShop(shopId, user) {
   const [version, setVersion] = useState(0);
   useEffect(() => {
     if (!user) return;
-    supabaseBrowser().from("shops").select("*").eq("id", shopId).maybeSingle().then(({ data }) => setShop(data || null));
+    const sb = supabaseBrowser();
+    sb.from("shops").select("*").eq("id", shopId).maybeSingle().then(async ({ data }) => {
+      if (!data) return setShop(null);
+      // Owner, or a staff member with a role (manager, cashier, waiter, kitchen).
+      let role = "owner";
+      if (data.owner_id !== user.id) {
+        const { data: m } = await sb.from("shop_members").select("role").eq("shop_id", shopId).eq("user_id", user.id).maybeSingle();
+        role = m?.role || "none";
+      }
+      setShop({ ...data, role });
+    });
   }, [shopId, user, version]);
   return [shop, () => setVersion((v) => v + 1)];
 }

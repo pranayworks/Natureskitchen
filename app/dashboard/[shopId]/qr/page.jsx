@@ -62,5 +62,5 @@ function QrPoster({ shop }) {
 
 export default function QrPage({ params }) {
   const { shopId } = use(params);
-  return <ShopFrame shopId={shopId}>{(shop) => <QrPoster shop={shop} />}</ShopFrame>;
+  return <ShopFrame shopId={shopId} page="qr">{(shop) => <QrPoster shop={shop} />}</ShopFrame>;
 }

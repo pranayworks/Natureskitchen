@@ -3,12 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { BUSINESS_TYPES } from "@/lib/businessTypes";
 import MenuRow from "@/components/owner/MenuRow";
-import GrowthSettings from "@/components/owner/GrowthSettings";
-import ShopHours from "@/components/owner/ShopHours";
+import { hasFeature } from "@/lib/features";
 
 export default function MenuEditor({ shop, onShopChange }) {
   const [items, setItems] = useState(null);
-  const [form, setForm] = useState({ name: "", category: "Tea", price: "" });
+  const [form, setForm] = useState({ name: "", category: "Tea", price: "", diet: "" });
   const [error, setError] = useState("");
   const sb = supabaseBrowser();
 
@@ -34,32 +33,15 @@ export default function MenuEditor({ shop, onShopChange }) {
     run(sb.from("menu_items").insert({
       shop_id: shop.id, name: form.name.trim(), category: form.category.trim() || "Other",
       price: Math.max(0, parseInt(form.price, 10) || 0), sort_order: items?.length || 0,
+      ...(form.diet ? { diet: form.diet } : {}),
     }));
     setForm({ ...form, name: "", price: "" });
   };
 
-  const toggleOrders = async (v) => {
-    await sb.from("shops").update({ accepting_orders: v }).eq("id", shop.id);
-    onShopChange();
-  };
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <div className="card row">
-        <label className="row" style={{ gap: 8, fontWeight: 700 }}>
-          <input type="checkbox" checked={shop.accepting_orders} onChange={(e) => toggleOrders(e.target.checked)} style={{ width: 22, minHeight: 22 }} />
-          Taking QR orders
-        </label>
-        <span className="muted" style={{ fontSize: 14 }}>
-          Payments: {shop.payment_mode === "test" ? "test mode (no real money)" : shop.payment_mode === "cashfree" ? "live Cashfree" : "live PhonePe"}
-        </span>
-      </div>
-      <ShopHours shop={shop} onChange={onShopChange} />
-      {items && <GrowthSettings shop={shop} items={items} onChange={onShopChange} />}
-      <div>
-        <h2 style={{ fontSize: 24 }}>Menu</h2>
-        <p className="muted">Changes show on the customer menu at once. Mark items like cigarettes &quot;Counter only&quot;: customers see them but pay at the counter.</p>
-      </div>
+      <p className="ad-muted" style={{ margin: 0 }}>Changes show on the customer menu at once. Mark each dish veg or non-veg so customers can filter; tick &quot;Ask spice level&quot; for biryani and curries.{hasFeature(shop, "stock") ? " Set today's stock and the item goes sold out by itself when it runs out." : ""}</p>
       {error && <p className="err">{error}</p>}
       {items?.length === 0 && (
         <div className="card">
@@ -71,7 +53,7 @@ export default function MenuEditor({ shop, onShopChange }) {
       )}
       {items?.length > 0 && (
         <div className="card" style={{ padding: 0 }}>
-          {items.map((it) => <MenuRow key={it.id} item={it} onSave={(patch) => run(sb.from("menu_items").update(patch).eq("id", it.id))}
+          {items.map((it) => <MenuRow key={it.id} item={it} stock={hasFeature(shop, "stock")} onSave={(patch) => run(sb.from("menu_items").update(patch).eq("id", it.id))}
             onDelete={() => run(sb.from("menu_items").delete().eq("id", it.id))} />)}
         </div>
       )}
@@ -79,6 +61,9 @@ export default function MenuEditor({ shop, onShopChange }) {
         <input placeholder="Item name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ flex: "2 1 180px" }} />
         <input placeholder="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} style={{ flex: "1 1 120px" }} />
         <input placeholder="Price ₹" inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} style={{ flex: "1 1 90px" }} />
+        <select value={form.diet} onChange={(e) => setForm({ ...form, diet: e.target.value })} aria-label="Veg or non-veg" style={{ flex: "1 1 110px" }}>
+          <option value="">Veg / non-veg?</option><option value="veg">Veg</option><option value="nonveg">Non-veg</option><option value="egg">Egg</option>
+        </select>
         <button className="btn-red" style={{ flex: "1 1 110px" }}>Add item</button>
       </form>
     </div>

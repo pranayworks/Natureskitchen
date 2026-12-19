@@ -5,9 +5,28 @@ import ShopFrame from "@/components/owner/ShopFrame";
 import Locked from "@/components/owner/Locked";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import TableBoard from "@/components/owner/TableBoard";
 
-// Table ordering: set how many tables the shop has, then print one QR per table.
+// Tables page: the live floor plan, and (for the owner or manager) table count and QR codes.
 function Tables({ shop, reload }) {
+  const [setup, setSetup] = useState(!Number(shop.table_count || 0));
+  if (!hasFeature(shop, "tables")) return <Locked shop={shop} feature="tables" />;
+  const canSetup = shop.role === "owner" || shop.role === "manager";
+  return (
+    <div style={{ display: "grid", gap: 18 }}>
+      <TableBoard shop={shop} />
+      {canSetup && (
+        <div className="no-print">
+          <button type="button" className="ad-btn" onClick={() => setSetup((v) => !v)}>{setup ? "Hide table setup" : "⚙️ Number of tables & table QR codes"}</button>
+        </div>
+      )}
+      {canSetup && setup && <TableSetup shop={shop} reload={reload} />}
+    </div>
+  );
+}
+
+// Set how many tables the shop has, then print one QR per table.
+function TableSetup({ shop, reload }) {
   const [count, setCount] = useState(String(shop.table_count || 0));
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -76,5 +95,5 @@ function Tables({ shop, reload }) {
 
 export default function TablesPage({ params }) {
   const { shopId } = use(params);
-  return <ShopFrame shopId={shopId}>{(shop, reload) => <Tables shop={shop} reload={reload} />}</ShopFrame>;
+  return <ShopFrame shopId={shopId} page="tables">{(shop, reload) => <Tables shop={shop} reload={reload} />}</ShopFrame>;
 }

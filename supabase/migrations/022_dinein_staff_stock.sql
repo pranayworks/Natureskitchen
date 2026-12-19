@@ -440,3 +440,13 @@ create trigger orders_use_stock after insert or update of status on public.order
 -- ---------- Live screens ----------
 do $$ begin alter publication supabase_realtime add table public.table_sessions; exception when duplicate_object or undefined_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.table_reservations; exception when duplicate_object or undefined_object then null; end $$;
+
+-- ---------- Plans: Busy shop and Founding include the new features; website text mentions them ----------
+update public.plans set unlocks = array(select distinct unnest(unlocks || array['tables', 'schedule', 'staff', 'stock']::text[]))
+ where key in ('busy', 'founding');
+update public.shops s set features = array(select distinct unnest(s.features || array['tables', 'schedule', 'staff', 'stock']::text[]))
+ where s.plan_key in ('busy', 'founding');
+update public.plans set features = (select array_agg(f) from (select f from unnest(features || array['Veg / non-veg filters and spice level']::text[]) with ordinality as t(f, n) group by f order by min(n) limit 15) x)
+ where key = 'chai' and not ('Veg / non-veg filters and spice level' = any(features));
+update public.plans set features = (select array_agg(f) from (select f from unnest(features || array['Dine-in tables: table QR, running bill, GST bill, reservations', 'Staff logins (manager, cashier, waiter, kitchen)', 'Daily stock count', 'Order for later']::text[]) with ordinality as t(f, n) group by f order by min(n) limit 15) x)
+ where key = 'busy' and not ('Staff logins (manager, cashier, waiter, kitchen)' = any(features));

@@ -1,13 +1,18 @@
 import { rupees } from "@/lib/format";
 import DietMark from "@/components/customer/DietMark";
 
+// A small food picture from the item's English name; none when nothing fits (cleaner than a random one).
+const ICONS = [
+  [["coffee"], "☕"], [["tea", "chai"], "🍵"], [["juice", "shake", "lassi", "soda", "water", "beverage", "drink", "milk"], "🥤"],
+  [["biryani", "rice", "meals", "pulao", "thali", "curry", "dal"], "🍛"], [["burger"], "🍔"], [["pizza"], "🍕"], [["sandwich"], "🥪"],
+  [["noodle", "chowmein", "maggi"], "🍜"], [["dosa", "idli", "vada", "uttapam", "upma", "pongal", "poori", "puri"], "🥞"],
+  [["samosa", "puff", "momo", "roll", "frankie"], "🥟"], [["chicken", "kebab", "tandoori", "65", "mutton", "fish"], "🍗"],
+  [["fries"], "🍟"], [["cake", "pastry", "brownie", "sweet", "dessert", "ice cream", "kulfi", "gulab"], "🍰"], [["egg", "omelette"], "🍳"],
+  [["biscuit", "cookie"], "🍪"], [["cigar"], "🚬"],
+];
 const icon = (item) => {
-  const s = `${item.enCat ?? item.category} ${item.en ?? item.name}`.toLowerCase(); // English names decide the icon
-  if (s.includes("coffee")) return "☕";
-  if (s.includes("tea") || s.includes("chai")) return "🍵";
-  if (s.includes("milk") || s.includes("juice") || s.includes("water") || s.includes("beverage")) return "🥤";
-  if (s.includes("cigar")) return "🚬";
-  return "🍪";
+  const s = `${item.en ?? item.name} ${item.enCat ?? item.category}`.toLowerCase(); // English names decide the icon
+  return ICONS.find(([words]) => words.some((w) => s.includes(w)))?.[1] || null;
 };
 
 // One menu item. Once in the cart it shows − qty +. For drinks, + opens the
@@ -17,7 +22,7 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus }) {
   return (
     <div className="card row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
       <div className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
-        <span aria-hidden="true" style={{ fontSize: 30 }}>{icon(item)}</span>
+        {icon(item) && <span aria-hidden="true" style={{ fontSize: 30 }}>{icon(item)}</span>}
         <div>
           {popular && <span className="badge">★ {t.popular}</span>}
           <div className="item-title"><DietMark diet={item.diet} label={t.diet?.[item.diet]} /><span>{item.name}</span></div>

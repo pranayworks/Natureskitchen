@@ -1,0 +1,75 @@
+"use client";
+import { createContext, useContext, useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LayoutDashboard, ClipboardList, Armchair, CalendarClock, BookOpen, BarChart3, QrCode, Users, Settings, LogOut, Menu, X, ExternalLink, Store, Lock, Languages } from "lucide-react";
+import Logo from "@/components/brand/Logo";
+import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { hasFeature } from "@/lib/features";
+import { OWNER_TEXT, PAGES } from "@/lib/ownerText";
+
+const ICONS = { overview: LayoutDashboard, kot: ClipboardList, tables: Armchair, reservations: CalendarClock, menu: BookOpen, report: BarChart3, qr: QrCode, staff: Users, settings: Settings };
+const LangCtx = createContext({ lang: "en", w: OWNER_TEXT.en });
+export const useOwnerText = () => useContext(LangCtx);
+
+// Frame for every shop page: sidebar with the pages this person's role can use, top bar with the page title.
+export default function OwnerShell({ shop, page, actions, children }) {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const [lang, setLang] = useState("en");
+  useEffect(() => { try { setLang(localStorage.getItem("pt_owner_lang") === "te" ? "te" : "en"); } catch {} }, []);
+  const switchLang = () => {
+    const next = lang === "te" ? "en" : "te";
+    setLang(next);
+    try { localStorage.setItem("pt_owner_lang", next); } catch {}
+  };
+  const w = OWNER_TEXT[lang];
+  const role = shop.role || "owner";
+  const base = `/dashboard/${shop.id}`;
+  const nav = PAGES.filter(([, , roles, feature]) => roles.includes(role) && (!feature || role === "owner" || hasFeature(shop, feature)));
+
+  return (
+    <LangCtx.Provider value={{ lang, w }}>
+      <div className="ad-root own">
+        <aside className={`ad-side${open ? " open" : ""}`}>
+          <div className="ad-brand">
+            <div className="ad-brand-mark"><Logo variant="onDark" height={26} /><small>{shop.name}</small></div>
+            <button type="button" className="ad-icon-btn ad-only-mobile" aria-label="Close menu" onClick={() => setOpen(false)}><X size={18} /></button>
+          </div>
+          <nav aria-label="Shop pages">
+            {nav.map(([key, suffix, , feature]) => {
+              const Icon = ICONS[key];
+              const href = `${base}${suffix}`;
+              const locked = feature && !hasFeature(shop, feature);
+              return (
+                <Link key={key} href={href} className="ad-nav-item" aria-current={path === href ? "page" : undefined} onClick={() => setOpen(false)}>
+                  <Icon size={18} strokeWidth={1.8} /> {w.nav[key]}
+                  {locked && <span className="own-lock"><Lock size={12} /> {w.locked}</span>}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="ad-side-foot">
+            <button type="button" className="ad-nav-item" onClick={switchLang}><Languages size={18} strokeWidth={1.8} /> {w.language}</button>
+            <a href={`/s/${shop.id}`} target="_blank" rel="noreferrer" className="ad-nav-item"><ExternalLink size={18} strokeWidth={1.8} /> {w.customerMenu}</a>
+            <Link href="/dashboard" className="ad-nav-item"><Store size={18} strokeWidth={1.8} /> {w.myShops}</Link>
+            <button type="button" className="ad-nav-item" onClick={() => supabaseBrowser().auth.signOut()}><LogOut size={18} strokeWidth={1.8} /> {w.signOut}</button>
+          </div>
+        </aside>
+        {open && <div className="ad-scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
+        <div className="ad-main">
+          <header className="ad-top no-print">
+            <button type="button" className="ad-icon-btn ad-only-mobile" aria-label="Open menu" onClick={() => setOpen(true)}><Menu size={20} /></button>
+            <div className="ad-top-title">
+              <h1>{w.nav[page] || shop.name}</h1>
+              {w.sub[page] && <p>{w.sub[page]}</p>}
+            </div>
+            <div className="ad-top-actions">{actions}</div>
+            <span className="own-role">{w.roles[role] || role}</span>
+          </header>
+          <main className="ad-content">{children}</main>
+        </div>
+      </div>
+    </LangCtx.Provider>
+  );
+}

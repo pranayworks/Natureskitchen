@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
+import { useOwner } from "@/components/owner/useOwner";
 
 export default function Dashboard() {
   const router = useRouter();
+  const me = useOwner();
   const [shops, setShops] = useState(null);
   const [name, setName] = useState("");
   const [area, setArea] = useState("");
@@ -14,7 +16,7 @@ export default function Dashboard() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    supabaseBrowser().from("shops").select("id, name, area, payment_mode, business_type, suspended").order("created_at").then(({ data }) => setShops(data || []));
+    supabaseBrowser().from("shops").select("id, owner_id, name, area, payment_mode, business_type, suspended").order("created_at").then(({ data }) => setShops(data || []));
   }, []);
 
   const create = async (e) => {
@@ -36,7 +38,7 @@ export default function Dashboard() {
       ) : (
         <div className="grid">
           {shops.map((s) => (
-            <Link key={s.id} href={`/dashboard/${s.id}/kot`} className="card" style={{ textDecoration: "none" }}>
+            <Link key={s.id} href={me && s.owner_id === me.id ? `/dashboard/${s.id}` : `/dashboard/${s.id}/kot`} className="card" style={{ textDecoration: "none" }}>
               <div style={{ fontWeight: 800, fontSize: 19 }}>{s.name}</div>
               <div className="muted" style={{ fontSize: 14 }}>{BUSINESS_TYPES[s.business_type]?.icon} {typeLabel(s.business_type)}{s.suspended ? " · ⏸️ Paused" : ""}</div>
               <div className="muted" style={{ fontSize: 14 }}>{s.area || "—"} · {s.payment_mode === "test" ? "Test payments" : s.payment_mode === "cashfree" ? "Live Cashfree payments" : "Live PhonePe payments"}</div>

@@ -1,0 +1,42 @@
+"use client";
+import { use, useEffect, useState } from "react";
+import ShopFrame from "@/components/owner/ShopFrame";
+import ShopHours from "@/components/owner/ShopHours";
+import GrowthSettings from "@/components/owner/GrowthSettings";
+import BillSettings from "@/components/owner/BillSettings";
+import { supabaseBrowser } from "@/lib/supabaseBrowser";
+
+// Owner settings in one place: taking orders, opening hours, bill & GST, customer extras, plan.
+function Settings({ shop, reload }) {
+  const [items, setItems] = useState(null);
+  useEffect(() => {
+    supabaseBrowser().from("menu_items").select("id, name, price, available, counter_only").eq("shop_id", shop.id).order("sort_order").then(({ data }) => setItems(data || []));
+  }, [shop.id]);
+  const toggleOrders = async (v) => {
+    await supabaseBrowser().from("shops").update({ accepting_orders: v }).eq("id", shop.id);
+    reload();
+  };
+  return (
+    <div style={{ display: "grid", gap: 16, maxWidth: 980 }}>
+      <div className="card row" style={{ justifyContent: "space-between" }}>
+        <label className="row" style={{ gap: 10, fontWeight: 700 }}>
+          <input type="checkbox" checked={shop.accepting_orders} onChange={(e) => toggleOrders(e.target.checked)} style={{ width: 22, minHeight: 22 }} />
+          Taking QR orders now
+        </label>
+        <span className="ad-muted" style={{ fontSize: 14 }}>
+          Payments: {shop.payment_mode === "test" ? "test mode (no real money)" : shop.payment_mode === "cashfree" ? "live (Cashfree)" : "live"}
+          {shop.allow_cash ? " · cash at counter allowed" : ""}
+        </span>
+      </div>
+      <ShopHours shop={shop} onChange={reload} />
+      <BillSettings shop={shop} onChange={reload} />
+      {items && <GrowthSettings shop={shop} items={items} onChange={reload} />}
+      <p className="ad-muted" style={{ fontSize: 13 }}>Your shop agreement: <a href="/shop-agreement" target="_blank" rel="noreferrer">read it here</a>.</p>
+    </div>
+  );
+}
+
+export default function SettingsPage({ params }) {
+  const { shopId } = use(params);
+  return <ShopFrame shopId={shopId} page="settings">{(shop, reload) => <Settings shop={shop} reload={reload} />}</ShopFrame>;
+}

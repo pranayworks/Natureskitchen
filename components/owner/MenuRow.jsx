@@ -1,22 +1,30 @@
 "use client";
 import { useState } from "react";
+import DietMark from "@/components/customer/DietMark";
+
+const DIETS = [["", "Not set"], ["veg", "Veg"], ["nonveg", "Non-veg"], ["egg", "Egg"]];
 
 // One menu item in the shop's menu editor, with an Edit mode for name, category and price.
-export default function MenuRow({ item, onSave, onDelete }) {
+export default function MenuRow({ item, stock = false, onSave, onDelete }) {
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ name: item.name, category: item.category, price: String(item.price) });
+  const blank = () => ({ name: item.name, category: item.category, price: String(item.price), diet: item.diet || "", description: item.description || "", spice: !!item.spice, stock: item.stock ?? "" });
+  const [form, setForm] = useState(blank);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const check = { width: 22, minHeight: 22 };
 
   const startEdit = () => {
-    setForm({ name: item.name, category: item.category, price: String(item.price) });
+    setForm(blank());
     setEditing(true);
   };
   const save = async (e) => {
     e.preventDefault();
     const name = form.name.trim();
     if (!name) return;
-    await onSave({ name, category: form.category.trim() || "Other", price: Math.max(0, parseInt(form.price, 10) || 0) });
+    const patch = { name, category: form.category.trim() || "Other", price: Math.max(0, parseInt(form.price, 10) || 0) };
+    if ("diet" in item) Object.assign(patch, { diet: form.diet || null, description: form.description.trim().slice(0, 140), spice: form.spice });
+    if (stock && "stock" in item) patch.stock = form.stock === "" ? null : Math.max(0, parseInt(form.stock, 10) || 0);
+    if (patch.stock > 0 && !item.available) patch.available = true; // restocked
+    await onSave(patch);
     setEditing(false);
   };
 
@@ -32,6 +40,26 @@ export default function MenuRow({ item, onSave, onDelete }) {
         <label style={{ flex: "0 1 100px", fontSize: 13 }}>Price ₹
           <input value={form.price} inputMode="numeric" onChange={(e) => setForm({ ...form, price: e.target.value.replace(/\D/g, "") })} style={{ width: "100%" }} />
         </label>
+        {"diet" in item && (
+          <>
+            <label style={{ flex: "1 1 120px", fontSize: 13 }}>Veg / non-veg
+              <select value={form.diet} onChange={(e) => setForm({ ...form, diet: e.target.value })} style={{ width: "100%" }}>
+                {DIETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </label>
+            <label style={{ flex: "3 1 260px", fontSize: 13 }}>Short description (optional)
+              <input value={form.description} maxLength={140} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Hyderabadi dum biryani with raita" style={{ width: "100%" }} />
+            </label>
+            <label className="row" style={{ gap: 6, fontSize: 14, alignSelf: "flex-end" }}>
+              <input type="checkbox" checked={form.spice} onChange={(e) => setForm({ ...form, spice: e.target.checked })} style={{ width: 20, minHeight: 20 }} /> Ask spice level
+            </label>
+          </>
+        )}
+        {stock && "stock" in item && (
+          <label style={{ flex: "0 1 130px", fontSize: 13 }}>Stock left today
+            <input value={form.stock} inputMode="numeric" placeholder="No limit" onChange={(e) => setForm({ ...form, stock: e.target.value.replace(/\D/g, "") })} style={{ width: "100%" }} />
+          </label>
+        )}
         <div className="row" style={{ alignSelf: "flex-end", gap: 8 }}>
           <button type="button" className="btn-soft" onClick={() => setEditing(false)}>Cancel</button>
           <button className="btn-ok">Save</button>
@@ -43,8 +71,12 @@ export default function MenuRow({ item, onSave, onDelete }) {
   return (
     <div className="row" style={{ padding: 12, borderBottom: "1px solid var(--line)" }}>
       <div style={{ flex: "1 1 160px" }}>
-        <div style={{ fontWeight: 700 }}>{item.name}</div>
-        <div className="muted" style={{ fontSize: 13 }}>{item.category} · ₹{item.price}</div>
+        <div style={{ fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}><DietMark diet={item.diet} />{item.name}</div>
+        <div className="muted" style={{ fontSize: 13 }}>
+          {item.category} · ₹{item.price}{item.spice ? " · asks spice level" : ""}
+          {stock && item.stock !== null && item.stock !== undefined ? <strong style={{ color: item.stock <= 5 ? "#b45309" : "inherit" }}> · {item.stock} left</strong> : ""}
+        </div>
+        {item.description && <div className="muted" style={{ fontSize: 13 }}>{item.description}</div>}
       </div>
       <button type="button" className={`stock-chip${item.available ? "" : " out"}`} aria-pressed={!item.available}
         onClick={() => onSave({ available: !item.available })} title="Tap to switch">

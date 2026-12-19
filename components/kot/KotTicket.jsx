@@ -14,6 +14,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const ready = !!order.ready_at;
   const cash = order.payment_mode === "cash";
   const cashDue = cash && !order.cash_received_at;
+  const onTab = order.payment_mode === "table" && !order.cash_received_at; // dine-in: on the table's bill, paid at the end
 
   const rpc = async (name, okMsg = "") => {
     setBusy(true);
@@ -30,7 +31,8 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
     onDone();
   };
   const cancel = () => {
-    if (window.confirm(`Cancel token #${order.token}? Only do this if the customer never came to pay.`)) rpc("cancel_cash_order");
+    const why = onTab ? "It comes off the table's bill." : "Only do this if the customer never came to pay.";
+    if (window.confirm(`Cancel token #${order.token}? ${why}`)) rpc("cancel_cash_order");
   };
 
   const edge = cashDue ? "#f5b301" : ready ? "var(--ok)" : "var(--tur)";
@@ -39,7 +41,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ fontSize: 36, fontWeight: 800, color: "var(--red)" }}>#{order.token}</span>
         <span className="muted" style={{ fontSize: 14 }}>
-          {indiaTime(order.paid_at)} · {cashDue ? `Cash ${rupees(order.amount)}` : cash ? `Cash paid ${rupees(order.amount)}` : `Paid ${rupees(order.amount)}`}
+          {indiaTime(order.paid_at)} · {onTab ? `On table bill ${rupees(order.amount)}` : order.payment_mode === "table" ? `Table paid ${rupees(order.amount)}` : cashDue ? `Cash ${rupees(order.amount)}` : cash ? `Cash paid ${rupees(order.amount)}` : `Paid ${rupees(order.amount)}`}
         </span>
       </div>
       {(order.table_no || order.pickup_at) && (
@@ -68,7 +70,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       <div className="kot-actions">
         {onPrint && <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>Print</button>}
         {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>Ready</button>}
-        {cashDue && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid cash token ${order.token}`}>Cancel</button>}
+        {(cashDue || onTab) && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid token ${order.token}`}>Cancel</button>}
         {cashDue ? (
           <button className="btn-cash kot-main" disabled={busy} onClick={() => rpc("mark_cash_received", "Cash received. You can hand it over now.")}>
             💵 Cash received {rupees(order.amount)}

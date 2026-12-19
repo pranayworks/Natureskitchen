@@ -17,11 +17,28 @@ export default function KotBoard({ shop }) {
   const [unseen, setUnseen] = useState([]); // new paid tokens staff haven't acknowledged
   const [printing, setPrinting] = useState(null);
   const seen = useRef(null);
+  const [offline, setOffline] = useState(null); // time of the last good refresh while the internet is down
+  const cacheKey = `pt_kot_${shop.id}`;
 
   const load = useCallback(async () => {
-    const { data } = await selectCompat((c) => supabaseBrowser().from("orders").select(c)
-      .eq("shop_id", shop.id).eq("day", indiaToday()).in("status", ["paid", "handed_over"]).order("token"),
-      "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at", ["cash_received_at", "table_no", "pickup_at"]);
+    let data = null, failed = false;
+    try {
+      const r = await selectCompat((c) => supabaseBrowser().from("orders").select(c)
+        .eq("shop_id", shop.id).eq("day", indiaToday()).in("status", ["paid", "handed_over"]).order("token"),
+        "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at", ["cash_received_at", "table_no", "pickup_at"]);
+      if (r.error) failed = true; else data = r.data;
+    } catch { failed = true; }
+    // Internet drop: keep showing the last orders we had (saved on this device) instead of a blank screen.
+    if (failed || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(cacheKey) || "null");
+        if (saved?.day === indiaToday()) { setOrders(saved.orders); setOffline(saved.at); }
+        else setOffline(Date.now());
+      } catch { setOffline(Date.now()); }
+      return;
+    }
+    setOffline(null);
+    try { localStorage.setItem(cacheKey, JSON.stringify({ day: indiaToday(), at: Date.now(), orders: data || [] })); } catch {}
     const list = data || [];
     // Orders already on screen when the KOT opens don't ring; only ones that arrive after.
     const fresh = seen.current ? list.filter((o) => o.status === "paid" && !seen.current.has(o.id)) : [];
@@ -29,7 +46,7 @@ export default function KotBoard({ shop }) {
     const stillPaid = new Set(list.filter((o) => o.status === "paid").map((o) => o.token));
     setUnseen((u) => [...u.filter((t) => stillPaid.has(t)), ...fresh.map((o) => o.token)]);
     setOrders(list);
-  }, [shop.id]);
+  }, [shop.id, cacheKey]);
 
   useEffect(() => {
     load();
@@ -39,7 +56,8 @@ export default function KotBoard({ shop }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `shop_id=eq.${shop.id}` }, load)
       .subscribe();
     const poll = setInterval(load, 15000); // backup in case the live connection drops
-    return () => { sb.removeChannel(channel); clearInterval(poll); };
+    window.addEventListener("online", load);
+    return () => { sb.removeChannel(channel); clearInterval(poll); window.removeEventListener("online", load); };
   }, [shop.id, load]);
 
   const print = (o) => {
@@ -57,6 +75,11 @@ export default function KotBoard({ shop }) {
   return (
     <>
       <div className="no-print">
+        {offline && (
+          <div className="kot-offline" role="alert">
+            📡 No internet. Showing orders saved at {new Date(offline).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}. New orders will appear as soon as the internet is back.
+          </div>
+        )}
         <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
         {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
         <TokenMatch shopId={shop.id} onDone={load} />
