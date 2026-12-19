@@ -62,3 +62,11 @@ test("raster command has the right size header and bits", () => {
   assert.deepEqual([...b.slice(i + 4, i + 8)], [2, 0, 2, 0]);
   assert.deepEqual([...b.slice(i + 8, i + 12)], [0x80, 0, 0, 0x01]);
 });
+
+import { thumbOf } from "../lib/photoUrl.js";
+test("menu list uses the small copy of our photos only", () => {
+  assert.equal(thumbOf("https://x.supabase.co/storage/v1/object/public/menu-photos/s/i-ab12.jpg"), "https://x.supabase.co/storage/v1/object/public/menu-photos/s/i-ab12-t.jpg");
+  assert.equal(thumbOf("https://x.supabase.co/storage/v1/object/public/menu-photos/s/i-ab12.webp"), "https://x.supabase.co/storage/v1/object/public/menu-photos/s/i-ab12-t.jpg");
+  assert.equal(thumbOf("https://example.com/a.jpg"), "https://example.com/a.jpg");
+  assert.equal(thumbOf(null), null);
+});

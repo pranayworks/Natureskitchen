@@ -29,9 +29,18 @@ test("owner adds, changes and removes a food photo; the old file is deleted", as
   await call("POST", ITEM, JPG);
   assert.notEqual(db.menu_items[0].photo_url, first);
   assert.equal(Object.keys(fakeStorage).filter((k) => k.startsWith("menu-photos/")).length, 1, "old photo removed");
+  // the small copy for the menu list sits next to the photo, as <photo>-t.jpg
+  assert.equal((await call("POST", ITEM + "&thumb=1", JPG)).status, 200);
+  const keys = () => Object.keys(fakeStorage).filter((k) => k.startsWith("menu-photos/"));
+  assert.ok(keys().some((k) => k.endsWith("-t.jpg")), "thumb saved");
+  assert.equal((await call("POST", ITEM + "&thumb=1", Buffer.alloc(200 * 1024, 0xff))).status, 413, "thumb max 100 KB");
   assert.equal((await call("DELETE", ITEM)).status, 200);
   assert.equal(db.menu_items[0].photo_url, null);
-  assert.equal(Object.keys(fakeStorage).filter((k) => k.startsWith("menu-photos/")).length, 0);
+  assert.equal(Object.keys(fakeStorage).filter((k) => k.startsWith("menu-photos/")).length, 0, "photo and its small copy both removed");
+});
+
+test("the small copy needs a photo first", async () => {
+  assert.equal((await call("POST", ITEM + "&thumb=1", JPG)).status, 400);
 });
 
 test("only real images, only your own items, only owner or manager", async () => {

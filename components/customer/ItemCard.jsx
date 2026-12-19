@@ -1,3 +1,4 @@
+import { thumbOf } from "@/lib/photoUrl";
 import { rupees } from "@/lib/format";
 import DietMark from "@/components/customer/DietMark";
 
@@ -22,7 +23,8 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus }) {
   return (
     <div className="card row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
       <div className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
-        {item.photo_url ? <img className="item-photo" src={item.photo_url} alt={item.name} loading="lazy" width={84} height={84} />
+        {item.photo_url ? <img className="item-photo" src={thumbOf(item.photo_url)} alt={item.name} loading="lazy" decoding="async" width={84} height={84}
+            onError={(e) => { if (e.currentTarget.src !== item.photo_url) e.currentTarget.src = item.photo_url; }} />
           : icon(item) && <span aria-hidden="true" style={{ fontSize: 30 }}>{icon(item)}</span>}
         <div>
           {popular && <span className="badge">★ {t.popular}</span>}
