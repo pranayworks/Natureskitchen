@@ -693,3 +693,13 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .prn-pill.away { background: #fef3c7; color: #92400e; }
 .prn-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; background: transparent; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
 .prn-panel select { min-height: 38px; border-radius: 8px; padding: 0 8px; }
+
+/* Mark veg / non-veg in one go (owner menu) */
+.diet-quick { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid #fde68a; background: #fffbeb; }
+.diet-quick.open { display: grid; gap: 10px; }
+.diet-quick-list { display: grid; gap: 6px; max-height: 420px; overflow: auto; }
+.diet-quick-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; flex-wrap: wrap; }
+.diet-quick-pick { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }
+.diet-quick-pick button { border: 0; background: #fff; padding: 6px 12px; min-height: 36px; font: inherit; font-weight: 600; cursor: pointer; color: #334155; }
+.diet-quick-pick button + button { border-left: 1px solid #cbd5e1; }
+.diet-quick-pick button[aria-pressed="true"] { background: #0f172a; color: #fff; }

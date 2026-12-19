@@ -138,7 +138,7 @@ export default function CustomerMenu({ params }) {
   const suggested = (suggest?.ids || []).map((id) => byId.get(id)).filter(Boolean);
   const dietOk = (i) => !diet || (diet === "veg" ? i.diet === "veg" : i.diet === "nonveg" || i.diet === "egg");
   const shown = (query.trim() ? searchItems(items, query) : items.filter((i) => cat === "All" || i.category === cat)).filter(dietOk);
-  const hasDiet = items.some((i) => i.diet === "veg") && items.some((i) => i.diet === "nonveg" || i.diet === "egg");
+  const hasDiet = items.some((i) => i.diet); // shown once the owner marks items
   const removeSoldOut = (ids) => setCart((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => !ids.includes(v.itemId))));
   const cats = ["All", ...new Set(items.map((i) => i.category))];
   // Only a table this shop really has (and only on plans with table ordering).
