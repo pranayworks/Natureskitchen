@@ -79,7 +79,7 @@ function TokenView({ orderId }) {
 
   const step = o.status === "handed_over" ? 4 : o.status === "paid" ? (o.ready ? 3 : 2) : 0;
   const cash = o.paymentMode === "cash";
-  const steps = [cash && o.cashDue ? t.stepOrdered : t.stepPaid, t.stepPreparing, t.stepReady, t.stepCollected];
+  const steps = [(cash && o.cashDue) || o.dineIn ? t.stepOrdered : t.stepPaid, t.stepPreparing, t.stepReady, t.stepCollected];
 
   return (
     <div className="card" style={{ textAlign: "center", padding: 22 }}>
@@ -91,7 +91,7 @@ function TokenView({ orderId }) {
         <>
           <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>{t.yourToken}</p>
           <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>
-          <p style={{ margin: "6px 0 0" }}>{o.table ? t.tableServe : t.showToken}</p>
+          <p style={{ margin: "6px 0 0" }}>{o.dineIn ? `${t.sentKitchen}. ${t.tableServe}` : o.table ? t.tableServe : t.showToken}</p>
           {(o.table || o.pickupAt) && (
             <div className="token-tags">
               {o.table && <span className="token-tag">🍽️ {t.table(o.table)}</span>}
@@ -147,13 +147,38 @@ function TokenView({ orderId }) {
         ))}
       </ul>
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 18 }}>
-        <span>{o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
+        <span>{o.dineIn ? t.onBill : o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>{t.ref} {o.paymentRef}</p>}
+      {o.dineIn && o.tableBill && (
+        <div className="table-bill-box">
+          <div>{t.tableSoFar(o.tableBill.orders, rupees(o.tableBill.amount))}</div>
+          {o.tableBill.status !== "paid" && <AskBill shopId={o.shopId} table={o.table} t={t} />}
+        </div>
+      )}
       {o.status === "handed_over" && o.canRate && <Feedback orderId={orderId} code={code} reviewUrl={o.reviewUrl} t={t} />}
       <Link href={`/s/${o.shopId}`} className="btn btn-soft" style={{ marginTop: 16, width: "100%" }}>{t.orderMore}</Link>
       <PoweredBy text={t.ownShop} />
     </div>
+  );
+}
+
+// "Ask for the bill": rings the counter with the table number (same as Call waiter → Bill).
+function AskBill({ shopId, table, t }) {
+  const [state, setState] = useState("");
+  const ask = async () => {
+    setState("busy");
+    try {
+      const r = await fetch(`/api/shops/${shopId}/waiter`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ table, reason: "bill" }) });
+      setState(r.ok ? "done" : "fail");
+    } catch { setState("fail"); }
+  };
+  if (state === "done") return <p className="okmsg" role="status" style={{ margin: "8px 0 0" }}>{t.billAsked}</p>;
+  return (
+    <>
+      <button type="button" className="btn btn-ok" style={{ width: "100%", marginTop: 10 }} disabled={state === "busy"} onClick={ask}>🧾 {t.askBill}</button>
+      {state === "fail" && <p className="err" style={{ margin: "6px 0 0" }}>{t.callFailed}</p>}
+    </>
   );
 }
 

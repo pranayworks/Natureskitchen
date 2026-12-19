@@ -12,6 +12,7 @@ import { AUTOPAY_COLS, autopayLabel } from "@/lib/autopay";
 import { addMonths, addDays, indiaToday } from "@/lib/dates";
 import { logActivity } from "@/lib/activity";
 import { AGREEMENT_VERSION } from "@/lib/agreement";
+import { accountFor, setPasswordLink } from "@/lib/accounts";
 import { niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
 import { getPlans } from "@/lib/plansData";
@@ -51,21 +52,8 @@ async function uniqueSlug(db, base) {
   return `${s.slice(0, 30)}-${Date.now().toString(36)}`;
 }
 
-// Finds the owner's account by email, or creates it (no password yet: they set one from the welcome link).
-async function ownerAccount(db, email) {
-  const created = await db.auth.admin.createUser({ email, email_confirm: true });
-  if (created.data?.user) return created.data.user;
-  const link = await db.auth.admin.generateLink({ type: "magiclink", email });
-  if (link.data?.user) return link.data.user;
-  throw new Error(created.error?.message || "Could not create the owner's account");
-}
-
-// One-time link the owner opens to set their password and land in their dashboard.
-async function welcomeLink(db, email) {
-  const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: `${site()}/welcome` } });
-  if (error || !data?.properties?.action_link) throw new Error(error?.message || "Could not make the login link");
-  return data.properties.action_link;
-}
+const ownerAccount = accountFor;
+const welcomeLink = setPasswordLink;
 
 async function ownerEmails(db) {
   const map = {};

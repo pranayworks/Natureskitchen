@@ -115,3 +115,52 @@ update public.orders set table_no = 200 where id = '00000000-0000-0000-0000-0000
 select pg_temp.chk('table number above 100 is refused', (select table_no is null from public.orders where id = '00000000-0000-0000-0000-000000000001'));
 update public.shops set table_count = 500 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select pg_temp.chk('more than 100 tables is refused', (select table_count = 0 from public.shops where id = 'aaaaaaaa-0000-0000-0000-000000000001'));
+
+-- 11. Dine-in: one running bill per table, GST bill, payment, clearing, staff roles, stock
+reset role;
+insert into auth.users values ('33333333-3333-3333-3333-333333333333','waiter@x'),('44444444-4444-4444-4444-444444444444','cashier@x') on conflict do nothing;
+update public.shops set table_count = 10, gst_percent = 5, prices_include_gst = true, gstin = '36ABCDE1234F1Z5' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+insert into public.shop_members (shop_id, user_id, email, role) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', '33333333-3333-3333-3333-333333333333', 'waiter@x', 'waiter'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', '44444444-4444-4444-4444-444444444444', 'cashier@x', 'cashier');
+insert into public.menu_items (id, shop_id, name, price, stock) values ('dddddddd-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'Biryani', 210, 3);
+insert into public.table_sessions (id, shop_id, table_no) values ('eeeeeeee-0000-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-000000000001', 4);
+insert into public.orders (id, shop_id, items, amount, payment_mode, table_no, session_id) values
+  ('eeeeeeee-1111-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', '[{"item_id":"dddddddd-0000-0000-0000-000000000001","name":"Biryani","qty":2,"price":210}]', 420, 'table', 4, 'eeeeeeee-0000-0000-0000-000000000004'),
+  ('eeeeeeee-1111-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', '[{"item_id":"x","name":"Lassi","qty":1,"price":60}]', 60, 'table', 4, 'eeeeeeee-0000-0000-0000-000000000004');
+select public.mark_order_paid('eeeeeeee-1111-0000-0000-000000000001', 'table', '');
+select public.mark_order_paid('eeeeeeee-1111-0000-0000-000000000002', 'table', '');
+select pg_temp.chk('stock goes down when an order reaches the kitchen (3 - 2 = 1)', (select stock = 1 and available from public.menu_items where id = 'dddddddd-0000-0000-0000-000000000001'));
+select pg_temp.chk('a second table can''t open while Table 4 is live', (select count(*) = 1 from public.table_sessions where table_no = 4 and status in ('open','billed','paid')));
+do $$ begin insert into public.table_sessions (shop_id, table_no) values ('aaaaaaaa-0000-0000-0000-000000000001', 4); exception when unique_violation then null; end $$;
+select pg_temp.chk('…the database refuses a second live Table 4', (select count(*) = 1 from public.table_sessions where table_no = 4));
+set role authenticated;
+select set_config('request.jwt.claim.sub','33333333-3333-3333-3333-333333333333',false) \gset
+select pg_temp.chk('the waiter sees shop A''s live table', (select count(*) = 1 from public.table_sessions));
+select pg_temp.chk('the waiter can print the bill: number 1, ₹480 with 5% GST inside', (select (b->>'bill_no')::int = 1 and (b->>'total')::int = 480 and (b->>'cgst')::numeric = 11.43 and (b->>'sgst')::numeric = 11.43 and (b->>'taxable')::numeric = 457.14 from (select public.table_bill('eeeeeeee-0000-0000-0000-000000000004') b) x));
+do $$ begin perform public.table_settle('eeeeeeee-0000-0000-0000-000000000004', 'upi'); exception when others then null; end $$;
+reset role;
+select pg_temp.chk('a waiter can''t take the payment (cashier or manager only)', (select status = 'billed' from public.table_sessions where id = 'eeeeeeee-0000-0000-0000-000000000004'));
+set role authenticated;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444',false) \gset
+select pg_temp.chk('the cashier can''t clear an unpaid table', (select (public.table_clear('eeeeeeee-0000-0000-0000-000000000004')->>'ok')::boolean = false));
+select pg_temp.chk('the cashier takes the payment by UPI; the bill keeps number 1', (select (b->>'status') = 'paid' and (b->>'bill_no')::int = 1 and b->>'pay_method' = 'upi' from (select public.table_settle('eeeeeeee-0000-0000-0000-000000000004', 'upi') b) x));
+select pg_temp.chk('…and clears the table', (select (public.table_clear('eeeeeeee-0000-0000-0000-000000000004')->>'ok')::boolean));
+reset role;
+select pg_temp.chk('Table 4 is empty again', (select count(*) = 0 from public.table_sessions where table_no = 4 and status <> 'closed'));
+select pg_temp.chk('both orders are marked paid by UPI', (select count(*) = 2 from public.orders where session_id = 'eeeeeeee-0000-0000-0000-000000000004' and settled_by = 'upi' and cash_received_at is not null));
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111',false) \gset
+select pg_temp.chk('the owner''s sales report counts the paid table (₹480)', (select (public.sales_report('aaaaaaaa-0000-0000-0000-000000000001', public.india_today())->'today'->>'revenue')::int >= 480));
+select pg_temp.chk('the owner seats a walk-in at Table 2', (select (public.table_open('aaaaaaaa-0000-0000-0000-000000000001', 2, 'Ravi', 3)->>'ok')::boolean));
+select pg_temp.chk('…Table 2 can''t be seated twice', (select (public.table_open('aaaaaaaa-0000-0000-0000-000000000001', 2, 'Sita', 2)->>'ok')::boolean = false));
+insert into public.table_reservations (shop_id, table_no, name, phone, guests, reserve_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 6, 'Kiran', '9876543210', 4, now() + interval '3 hours');
+select pg_temp.chk('the owner books a reservation', (select count(*) = 1 from public.table_reservations));
+select set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222',false) \gset
+select pg_temp.chk('another shop''s owner sees no tables, bills or bookings of shop A', (select (select count(*) from public.table_sessions) + (select count(*) from public.table_reservations) = 0));
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444',false) \gset
+do $$ begin perform public.sales_report('aaaaaaaa-0000-0000-0000-000000000001', public.india_today()); raise exception 'leak'; exception when others then if sqlerrm = 'leak' then raise; end if; end $$;
+select pg_temp.chk('a cashier can''t open the sales report', true);
+reset role;

@@ -35,15 +35,46 @@ const admin = (mod, body) => mod.POST(new Request("https://x.test/api/admin", {
   method: "POST", headers: { "content-type": "application/json", authorization: "Bearer admin-token" }, body: JSON.stringify(body),
 })).then(async (r) => ({ status: r.status, json: await r.json() }));
 
-test("a table QR order carries its table number to the KOT and the customer's token page", async () => {
+test("dine-in: every order from Table 4 goes on one running bill, straight to the kitchen, paid at the end", async () => {
   const r = await place({ table: 4 });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  assert.equal(db.orders.at(-1).table_no, 4);
-  const g = await orderGet.GET(new Request(`https://x.test/api/orders/${r.json.orderId}?c=${r.json.code}`), { params: Promise.resolve({ orderId: r.json.orderId }) });
-  assert.equal((await g.json()).table, 4);
-  const cash = await place({ table: 2, pay: "cash" }, ip + 50);
-  assert.equal(cash.status, 200);
-  assert.equal(db.orders.at(-1).table_no, 2, "cash orders keep the table too");
+  assert.equal(r.json.mode, "table");
+  const o1 = db.orders.at(-1);
+  assert.equal(o1.table_no, 4);
+  assert.equal(o1.payment_mode, "table");
+  assert.equal(db.table_sessions.length, 1);
+  assert.equal(o1.session_id, db.table_sessions[0].id);
+  const r2 = await place({ table: 4, lines: [{ itemId: "idli", qty: 1 }] }, ip + 40);
+  assert.equal(r2.json.mode, "table");
+  assert.equal(db.orders.at(-1).session_id, o1.session_id, "the second order joins the same table bill");
+  assert.equal(db.table_sessions.length, 1);
+  const g = await orderGet.GET(new Request(`https://x.test/api/orders/${r2.json.orderId}?c=${r2.json.code}`), { params: Promise.resolve({ orderId: r2.json.orderId }) });
+  const gj = await g.json();
+  assert.equal(gj.table, 4);
+  assert.equal(gj.dineIn, true);
+  assert.equal(gj.tableBill.orders, 2);
+  assert.equal(gj.tableBill.amount, 120);
+  await place({ table: 5 }, ip + 41);
+  assert.equal(db.table_sessions.length, 2, "Table 5 gets its own bill");
+  db.table_sessions[0].status = "billed";
+  await place({ table: 4 }, ip + 42);
+  assert.equal(db.table_sessions[0].status, "open", "ordering after the bill reopens it (bill printed again later)");
+  db.table_sessions[0].status = "paid";
+  const paid = await place({ table: 4 }, ip + 43);
+  assert.equal(paid.json.code, "tablePaid", "a paid table must be cleared by staff before new orders");
+});
+
+test("daily stock: can't order more than what's left; spice level is kept", async () => {
+  db.menu_items.push({ id: "biryani", shop_id: SHOP, name: "Chicken biryani", category: "Biryani", price: 220, available: true, counter_only: false, stock: 2, spice: true });
+  const tooMany = await place({ lines: [{ itemId: "biryani", qty: 3 }] });
+  assert.equal(tooMany.status, 409);
+  assert.match(tooMany.json.error, /Only 2 Chicken biryani left/);
+  db.shops[0].features = ["tables", "options"];
+  const ok = await place({ lines: [{ itemId: "biryani", qty: 2, notes: ["Extra spicy", "Mild"] }] }, ip + 60);
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.deepEqual(db.orders.at(-1).items[0].notes, ["Extra spicy"], "one spice level only");
+  db.menu_items.at(-1).stock = 0;
+  assert.equal((await place({ lines: [{ itemId: "biryani", qty: 1 }] }, ip + 61)).status, 409);
 });
 
 test("a table the shop doesn't have is refused; without the feature the order is a normal counter order", async () => {
@@ -53,6 +84,7 @@ test("a table the shop doesn't have is refused; without the feature the order is
   const r = await place({ table: 3 });
   assert.equal(r.status, 200);
   assert.equal(db.orders.at(-1).table_no, undefined);
+  assert.notEqual(db.orders.at(-1).payment_mode, "table");
 });
 
 test("menu tells the phone how many tables the shop has", async () => {

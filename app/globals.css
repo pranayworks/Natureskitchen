@@ -558,3 +558,25 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .ad-toast button { background: transparent; color: inherit; border: 0; font-size: 16px; min-height: 32px; padding: 0 6px; cursor: pointer; }
 @keyframes toastin { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (prefers-reduced-motion: reduce) { .ad-toast { animation: none; } }
+
+/* Menu: veg / non-veg marks and filters, details, spice, stock */
+.diet-mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 2px solid #15803d; border-radius: 3px; background: #fff; flex: none; vertical-align: -2px; }
+.diet-mark i { display: block; width: 7px; height: 7px; border-radius: 50%; background: #15803d; }
+.diet-mark.nonveg { border-color: #9a3412; }
+.diet-mark.nonveg i { width: 0; height: 0; border-radius: 0; background: none; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-bottom: 8px solid #9a3412; }
+.diet-mark.egg { border-color: #b45309; }
+.diet-mark.egg i { background: #b45309; }
+.item-title { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; line-height: 1.25; }
+.item-desc { color: var(--mute); font-size: 13px; line-height: 1.35; margin: 2px 0 3px; max-width: 46ch; }
+.item-left { color: #b45309; font-size: 13px; font-weight: 700; }
+.item-spice { font-size: 13px; }
+.menu-filters { display: grid; gap: 10px; margin-bottom: 14px; }
+.diet-toggle { display: flex; gap: 8px; }
+.diet-toggle button { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border-radius: 999px; background: var(--card); color: var(--ink); border: 1px solid var(--line); font-weight: 700; font-size: 14px; }
+.diet-toggle button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--soft); }
+.spice-pick { border: 0; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.spice-pick legend { font-weight: 700; margin-bottom: 8px; }
+.spice-pick label { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 12px; font-weight: 600; font-size: 14px; text-align: center; cursor: pointer; background: var(--card); }
+.spice-pick label.on { border-color: #c2410c; box-shadow: inset 0 0 0 1px #c2410c; background: rgba(234, 88, 12, .08); }
+.spice-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.table-bill-box { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); font-weight: 700; text-align: left; }

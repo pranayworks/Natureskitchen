@@ -51,7 +51,8 @@ export async function POST(req) {
   }
   const extra = { ...(tableNo ? { table_no: tableNo } : {}), ...(pickupAt ? { pickup_at: pickupAt.toISOString() } : {}) };
 
-  const { data: menu } = await db.from("menu_items").select("id, name, category, price, available, counter_only").eq("shop_id", shopId);
+  const { data: menu } = await selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId),
+    "id, name, category, price, available, counter_only, spice, stock", ["spice", "stock"]);
   // Something sold out while the customer was choosing: tell them, never silently drop it.
   const soldOut = [...new Set(lines.map((l) => (menu || []).find((m) => m.id === l.itemId)).filter((m) => m && !m.available))];
   if (soldOut.length) {
@@ -62,11 +63,40 @@ export async function POST(req) {
   }
   const { items, amount } = priceOrder(lines, menu || [], { options: hasFeature(shop, "options") });
   if (!items.length || amount <= 0) return fail("None of these items can be ordered online.", 400, "notOrderable");
+  // Daily stock: never take more than what's left.
+  const want = new Map();
+  for (const i of items) want.set(i.item_id, (want.get(i.item_id) || 0) + i.qty);
+  const short = (menu || []).filter((m) => m.stock !== null && m.stock !== undefined && want.has(m.id) && want.get(m.id) > m.stock);
+  if (short.length) {
+    const m = short[0];
+    return NextResponse.json({ error: m.stock > 0 ? `Only ${m.stock} ${m.name} left. Please change the quantity.` : `Sorry, ${m.name} just sold out.`, code: "lowStock", soldOut: short.filter((x) => x.stock === 0).map((x) => x.id) }, { status: 409 });
+  }
+  const client = clientHash(req);
+
+  // Dine-in: every order from a table goes on that table's running bill and straight to the kitchen.
+  // The table pays once at the end, when staff print the bill (works after database update 022).
+  if (tableNo && !pickupAt) {
+    const since10 = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { count: recentTable } = await db.from("orders").select("id", { count: "exact", head: true })
+      .eq("client_hash", client).eq("shop_id", shopId).eq("payment_mode", "table").gte("created_at", since10);
+    if ((recentTable || 0) >= 8) return fail("Too many orders from this phone. Please ask the staff.", 429, "tooMany");
+    const session = await liveSession(db, shopId, tableNo);
+    if (session === "closedBill") return fail("This table's bill is already paid. Please ask the staff to clear the table.", 409, "tablePaid");
+    if (session) {
+      const { data: tabOrder, error: tabErr } = await db.from("orders").insert({
+        shop_id: shopId, items, amount, payment_mode: "table", client_hash: client, table_no: tableNo, session_id: session.id,
+      }).select("id, access_code").single();
+      if (tabErr) return fail("Could not create the order", 500, "failed");
+      const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: tabOrder.id, p_mode: "table", p_ref: "TABLE" });
+      if (tokErr) return fail("Could not create the order", 500, "failed");
+      if (session.status === "billed") await db.from("table_sessions").update({ status: "open" }).eq("id", session.id); // bill must be printed again
+      return NextResponse.json({ orderId: tabOrder.id, code: tabOrder.access_code, mode: "table", amount, items });
+    }
+  }
 
   // Cash at the counter: a token right away; staff collect the cash before handing over.
   const payCash = body?.pay === "cash";
   if (payCash && shop.allow_cash !== true) return fail("This shop doesn't take cash orders by QR. Please pay by UPI.", 400, "noCash");
-  const client = clientHash(req);
   if (payCash) {
     // Stops fake cash orders: one phone can have at most 3 cash orders waiting for payment.
     const { count: open } = await db
@@ -129,4 +159,19 @@ export async function POST(req) {
     await db.from("orders").update({ status: "cancelled" }).eq("id", order.id);
     return fail("Payment could not start. Please try again.", 502, "failed");
   }
+}
+
+// The table's open bill, opening one if the table is free. "closedBill" if it's paid and waiting to be cleared.
+// null if the database doesn't have table bills yet (then the order is paid for now, as before).
+async function liveSession(db, shopId, tableNo) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data, error } = await db.from("table_sessions").select("id, status")
+      .eq("shop_id", shopId).eq("table_no", tableNo).in("status", ["open", "billed", "paid"]).limit(1);
+    if (error) return null;
+    if (data?.length) return data[0].status === "paid" ? "closedBill" : data[0];
+    const { data: made, error: insErr } = await db.from("table_sessions").insert({ shop_id: shopId, table_no: tableNo, status: "open" }).select("id, status").single();
+    if (!insErr && made) return made;
+    // Two phones at the same table at once: the other one opened it; read it again.
+  }
+  return null;
 }

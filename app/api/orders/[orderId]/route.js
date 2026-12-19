@@ -9,7 +9,7 @@ import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, shops(name, google_review_url)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, shops(name, google_review_url)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -18,7 +18,7 @@ export async function GET(req, { params }) {
   if (!isUuid(orderId) || !code || code.length > 64) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const db = supabaseAdmin();
-  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at"]);
+  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id"]);
   let { data: order } = await load();
   if (!order || !safeEqual(order.access_code, code)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -61,6 +61,14 @@ export async function GET(req, { params }) {
   }
 
   const paid = order.status === "paid" || order.status === "handed_over";
+  // Dine-in: the table's running bill so far (every order from this table since it was opened).
+  let tableBill = null;
+  if (order.session_id) {
+    const { data: tab } = await db.from("orders").select("amount, status").eq("session_id", order.session_id);
+    const live = (tab || []).filter((x) => x.status === "paid" || x.status === "handed_over");
+    const { data: sess } = await db.from("table_sessions").select("status").eq("id", order.session_id).maybeSingle();
+    tableBill = { orders: live.length, amount: live.reduce((n, x) => n + x.amount, 0), status: sess?.status || "open" };
+  }
   return NextResponse.json({
     ready: !!order.ready_at,
     ahead,
@@ -78,6 +86,8 @@ export async function GET(req, { params }) {
     canRate: paid && !order.feedback,
     feedback: order.feedback || "",
     table: order.table_no || null,
+    dineIn: order.payment_mode === "table",
+    tableBill: tableBill || null,
     pickupAt: order.pickup_at || null,
   });
 }

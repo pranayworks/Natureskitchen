@@ -1,4 +1,5 @@
 import { rupees } from "@/lib/format";
+import DietMark from "@/components/customer/DietMark";
 
 const icon = (item) => {
   const s = `${item.enCat ?? item.category} ${item.en ?? item.name}`.toLowerCase(); // English names decide the icon
@@ -19,8 +20,10 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus }) {
         <span aria-hidden="true" style={{ fontSize: 30 }}>{icon(item)}</span>
         <div>
           {popular && <span className="badge">★ {t.popular}</span>}
-          <div style={{ fontWeight: 800, fontSize: 18 }}>{item.name}</div>
-          {!counter && <div style={{ fontWeight: 800 }}>{rupees(item.price)}</div>}
+          <div className="item-title"><DietMark diet={item.diet} label={t.diet?.[item.diet]} /><span>{item.name}</span></div>
+          {item.description && <div className="item-desc">{item.description}</div>}
+          {!counter && <div style={{ fontWeight: 800 }}>{rupees(item.price)}{item.spice && <span className="item-spice" title={t.spiceLevel}> 🌶</span>}</div>}
+          {item.stock !== null && item.stock !== undefined && item.stock <= 5 && <div className="item-left">{t.onlyLeft(item.stock)}</div>}
         </div>
       </div>
       {counter ? (

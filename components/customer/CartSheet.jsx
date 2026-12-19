@@ -17,7 +17,9 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
   const cashAllowed = shop.allow_cash !== false;
   const [method, setMethod] = useState("upi"); // "upi" | "cash"
   const payCash = cashAllowed && method === "cash";
-  const needsPhone = shop.payment_mode === "cashfree" && !payCash;
+  // Dine-in: orders from a table go on its running bill; the table pays once at the end.
+  const dineIn = !!table && shop.dine_in === true;
+  const needsPhone = !dineIn && shop.payment_mode === "cashfree" && !payCash;
   const total = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
   // Order for later (some plans): pick a time later today. Not for table orders: those are eaten now.
   const canLater = !table && hasFeature(shop, "schedule");
@@ -47,7 +49,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           shopId: shop.id,
-          pay: payCash ? "cash" : "upi",
+          pay: dineIn ? "table" : payCash ? "cash" : "upi",
           phone: needsPhone ? phone : undefined,
           table: table || undefined,
           pickupAt: later ? slot : undefined,
@@ -61,7 +63,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
         const names = lines.filter((l) => gone.includes(l.item.id)).map((l) => l.item.name).filter((n, i, a) => a.indexOf(n) === i).join(", ");
         throw new Error(errorText(t, order, names));
       }
-      if (order.mode === "cash") return await onPaid(order, {}); // token straight away; pay at the counter
+      if (order.mode === "cash" || order.mode === "table") return await onPaid(order, {}); // token straight away; pay at the counter / end
       if (order.mode === "phonepe") return await onPaid(order, { redirect: order.redirectUrl });
       if (order.mode === "cashfree") return await onPaid(order, { cashfree: { paymentSessionId: order.paymentSessionId, env: order.cashfreeEnv } });
       const r = await fetch(`/api/orders/${order.orderId}/test-pay`, {
@@ -124,7 +126,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           {!slots.length && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t.noSlots}</p>}
         </fieldset>
       )}
-      {cashAllowed && (
+      {cashAllowed && !dineIn && (
         <fieldset className="pay-choice" disabled={busy}>
           <legend>{t.payHow}</legend>
           <label className={method === "upi" ? "on" : ""}>
@@ -145,12 +147,12 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
             style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />
         </label>
       )}
-      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</p>
+      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{dineIn ? t.payAtEnd : <>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</>}</p>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">
         <button className="btn-soft" onClick={onClose} disabled={busy}>{t.addMore}</button>
         <button className="btn-ok" style={{ flex: 1, fontSize: 17, minHeight: 50 }} onClick={pay} disabled={busy || !lines.length}>
-          {busy ? t.processing : payCash ? t.placeCash(rupees(total)) : t.pay(rupees(total))}
+          {busy ? t.processing : dineIn ? t.sendKitchen(rupees(total)) : payCash ? t.placeCash(rupees(total)) : t.pay(rupees(total))}
         </button>
       </div>
     </Sheet>

@@ -11,6 +11,7 @@ import CartBar from "@/components/customer/CartBar";
 import CartSheet from "@/components/customer/CartSheet";
 import CustomizeSheet from "@/components/customer/CustomizeSheet";
 import TableBar from "@/components/customer/TableBar";
+import DietMark from "@/components/customer/DietMark";
 import UsualBanner from "@/components/customer/UsualBanner";
 import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
@@ -31,6 +32,7 @@ export default function CustomerMenu({ params }) {
   const [usual, setUsual] = useState([]);
   const [query, setQuery] = useState("");
   const [tableParam, setTableParam] = useState(null);
+  const [diet, setDiet] = useState(""); // "" | "veg" | "nonveg"
 
   // Table QR codes open /s/<shop>?t=5. The number is remembered for 3 hours, so "Order more" keeps the table.
   useEffect(() => {
@@ -102,7 +104,7 @@ export default function CustomerMenu({ params }) {
     });
 
   const withOptions = hasFeature(data?.shop, "options");
-  const onAdd = (item) => (withOptions && hasOptions(item.enCat, item.en) ? setCustomizing(item) : addLine(item.id, [], 1));
+  const onAdd = (item) => (withOptions && hasOptions(item.enCat, item.en, !!item.spice) ? setCustomizing(item) : addLine(item.id, [], 1));
   // Remove one of this item: the most recently added line (drinks can have several, e.g. "Less sugar" and plain).
   const onMinus = (item) => {
     const keys = Object.keys(cart).filter((k) => cart[k].itemId === item.id);
@@ -134,7 +136,9 @@ export default function CustomerMenu({ params }) {
   if (!data) return <main className="wrap" style={{ padding: 40 }}><p className="muted">{t.loading}</p></main>;
   const { shop, popular = [], suggest, hours } = data;
   const suggested = (suggest?.ids || []).map((id) => byId.get(id)).filter(Boolean);
-  const shown = query.trim() ? searchItems(items, query) : items.filter((i) => cat === "All" || i.category === cat);
+  const dietOk = (i) => !diet || (diet === "veg" ? i.diet === "veg" : i.diet === "nonveg" || i.diet === "egg");
+  const shown = (query.trim() ? searchItems(items, query) : items.filter((i) => cat === "All" || i.category === cat)).filter(dietOk);
+  const hasDiet = items.some((i) => i.diet === "veg") && items.some((i) => i.diet === "nonveg" || i.diet === "egg");
   const removeSoldOut = (ids) => setCart((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => !ids.includes(v.itemId))));
   const cats = ["All", ...new Set(items.map((i) => i.category))];
   // Only a table this shop really has (and only on plans with table ordering).
@@ -146,7 +150,7 @@ export default function CustomerMenu({ params }) {
   const chosen = byId.get(shop.upsell_item_id);
   const upsellItem = orderable(chosen)
     ? chosen
-    : items.filter((i) => orderable(i) && !(withOptions && hasOptions(i.enCat, i.en))).sort((a, b) => a.price - b.price)[0] || null;
+    : items.filter((i) => orderable(i) && !(withOptions && hasOptions(i.enCat, i.en, !!i.spice))).sort((a, b) => a.price - b.price)[0] || null;
   const shareUrl = whatsappMenuLink(shop, items, t.shareLine, `${(process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")}/s/${shopId}`);
 
   return (
@@ -200,13 +204,21 @@ export default function CustomerMenu({ params }) {
                 </div>
               </div>
             )}
-            {!query && (
-              <div className="tabs" style={{ marginBottom: 14 }}>
-                {cats.map((c) => (
-                  <button key={c} className="chip" aria-pressed={c === cat} onClick={() => setCat(c)}>{c === "All" ? t.all : c}</button>
-                ))}
-              </div>
-            )}
+            <div className="menu-filters">
+              {hasDiet && (
+                <div className="diet-toggle" role="group" aria-label={t.vegOnly}>
+                  <button type="button" aria-pressed={diet === "veg"} onClick={() => setDiet(diet === "veg" ? "" : "veg")}><DietMark diet="veg" /> {t.vegOnly}</button>
+                  <button type="button" aria-pressed={diet === "nonveg"} onClick={() => setDiet(diet === "nonveg" ? "" : "nonveg")}><DietMark diet="nonveg" /> {t.nonVegOnly}</button>
+                </div>
+              )}
+              {!query && (
+                <div className="tabs">
+                  {cats.map((c) => (
+                    <button key={c} className="chip" aria-pressed={c === cat} onClick={() => setCat(c)}>{c === "All" ? t.all : c}</button>
+                  ))}
+                </div>
+              )}
+            </div>
             {query && shown.length === 0 && <p className="card muted" style={{ textAlign: "center" }}>{t.noMatch(query.trim())}</p>}
             <div className="grid">
               {shown.map((i) => (
