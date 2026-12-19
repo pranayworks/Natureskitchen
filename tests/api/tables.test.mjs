@@ -126,6 +126,16 @@ test("order for later: a valid time is saved; bad times and shops without the fe
   assert.equal((await place({ pickupAt: slot })).json.code, "noSchedule");
 });
 
+test("on my way: arriving in 15 minutes is saved; odd values and shops without the feature are refused", async () => {
+  const r = await place({ arriveIn: 15 });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const mins = (new Date(db.orders.at(-1).pickup_at) - Date.now()) / 60000;
+  assert.ok(mins > 14 && mins <= 16, String(mins));
+  assert.equal((await place({ arriveIn: 3 })).json.code, "badTime");
+  db.shops[0].features = ["tables"];
+  assert.equal((await place({ arriveIn: 15 })).json.code, "noSchedule");
+});
+
 test("before the database update, table and later orders still go through as normal orders", async () => {
   missingCols.add("table_no"); missingCols.add("pickup_at"); missingCols.add("table_count");
   db.shops[0].features = null;

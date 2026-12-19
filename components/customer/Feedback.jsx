@@ -1,11 +1,23 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 // 👍 / 👎 after the order. A 👍 invites a Google review; a 👎 asks what went wrong.
 export default function Feedback({ orderId, code, reviewUrl, t }) {
   const [step, setStep] = useState("ask"); // ask | down | done-up | done
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState(null); // a photo of their food, saved to their phone for the Google review
+  const cam = useRef(null);
+  const takePhoto = (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    setPhoto(url);
+    // Save it to the phone (Downloads / Gallery) so it can be picked in the Google review.
+    const a = Object.assign(document.createElement("a"), { href: url, download: `food-photo-${Date.now()}.jpg` });
+    document.body.appendChild(a); a.click(); a.remove();
+  };
 
   const send = async (rating, text = "") => {
     setBusy(true);
@@ -42,7 +54,20 @@ export default function Feedback({ orderId, code, reviewUrl, t }) {
       {step === "done-up" && (
         <>
           <p style={{ margin: "0 0 10px", fontWeight: 700 }}>{reviewUrl ? t.reviewAsk : t.thanks}</p>
-          {reviewUrl && <a href={reviewUrl} target="_blank" rel="noreferrer" className="btn btn-tur" style={{ width: "100%" }}>{t.reviewBtn}</a>}
+          {reviewUrl && (
+            <div style={{ display: "grid", gap: 10 }}>
+              <div className="review-photo">
+                {photo ? <img src={photo} alt="" /> : <span aria-hidden="true">📸</span>}
+                <div style={{ textAlign: "left" }}>
+                  <strong>{photo ? t.photoSaved : t.photoAsk}</strong>
+                  <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>{t.photoTip}</p>
+                </div>
+              </div>
+              <button type="button" className="btn-soft" onClick={() => cam.current?.click()}>📷 {photo ? t.photoAgain : t.takePhoto}</button>
+              <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={takePhoto} />
+              <a href={reviewUrl} target="_blank" rel="noreferrer" className="btn btn-tur" style={{ width: "100%" }}>{t.reviewBtn}</a>
+            </div>
+          )}
         </>
       )}
       {step === "done" && <p style={{ margin: 0, fontWeight: 700 }}>{t.thanks}</p>}

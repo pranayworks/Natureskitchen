@@ -12,6 +12,7 @@ import SoldOutPanel from "@/components/kot/SoldOutPanel";
 import WaiterCalls from "@/components/kot/WaiterCalls";
 import { isUpcoming } from "@/lib/schedule";
 import PrinterPanel from "@/components/owner/PrinterPanel";
+import CashCount from "@/components/owner/CashCount";
 import * as thermal from "@/lib/thermal";
 import { kotLines } from "@/lib/receipt";
 
@@ -105,6 +106,7 @@ export default function KotBoard({ shop }) {
           </div>
         )}
         {canPrint && <PrinterPanel compact allowAuto />}
+        <CashCount shop={shop} />
         <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
         {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
         <TokenMatch shopId={shop.id} onDone={load} />

@@ -1,4 +1,5 @@
 "use client";
+import CashChecks from "@/components/owner/CashChecks";
 import { useEffect, useState } from "react";
 import { hasFeature } from "@/lib/features";
 import Locked from "@/components/owner/Locked";
@@ -104,6 +105,7 @@ export default function SalesReport({ shop }) {
           )}
         </>
       )}
+      <CashChecks shop={shop} />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { rupees } from "@/lib/format";
 import Upsell from "@/components/customer/Upsell";
 import { errorText } from "@/lib/i18n";
 import { hasFeature } from "@/lib/features";
-import { pickupSlots, slotLabel } from "@/lib/schedule";
+import { pickupSlots, slotLabel, ARRIVE_CHOICES } from "@/lib/schedule";
 
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
@@ -23,7 +23,8 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
   const total = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
   // Order for later (some plans): pick a time later today. Not for table orders: those are eaten now.
   const canLater = !table && hasFeature(shop, "schedule");
-  const [when, setWhen] = useState("now"); // "now" | "later"
+  const [when, setWhen] = useState("now"); // "now" | "way" (on my way) | "later"
+  const [arrive, setArrive] = useState(10);
   const [slots, setSlots] = useState([]);
   const [slot, setSlot] = useState("");
   useEffect(() => {
@@ -53,6 +54,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           phone: needsPhone ? phone : undefined,
           table: table || undefined,
           pickupAt: later ? slot : undefined,
+          arriveIn: canLater && when === "way" ? arrive : undefined,
           lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes })),
         }),
       });
@@ -114,8 +116,20 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           <legend>{t.whenReady}</legend>
           <div className="row">
             <button type="button" className={when === "now" ? "btn-ok" : "btn-soft"} aria-pressed={when === "now"} onClick={() => setWhen("now")}>{t.now}</button>
+            <button type="button" className={when === "way" ? "btn-ok" : "btn-soft"} aria-pressed={when === "way"} onClick={() => setWhen("way")}>🛵 {t.onWay}</button>
             <button type="button" className={when === "later" ? "btn-ok" : "btn-soft"} aria-pressed={when === "later"} onClick={() => setWhen("later")} disabled={!slots.length}>⏰ {t.later}</button>
           </div>
+          {when === "way" && (
+            <div style={{ display: "grid", gap: 6 }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{t.arriveQ}</span>
+              <div className="row arrive-pick" role="group" aria-label={t.arriveQ}>
+                {ARRIVE_CHOICES.map((n) => (
+                  <button key={n} type="button" className={arrive === n ? "btn-ok" : "btn-soft"} aria-pressed={arrive === n} onClick={() => setArrive(n)}>{t.mins(n)}</button>
+                ))}
+              </div>
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t.onWayNote}</p>
+            </div>
+          )}
           {when === "later" && slots.length > 0 && (
             <label style={{ fontSize: 14, fontWeight: 600 }}>{t.pickTime}
               <select value={slot} onChange={(e) => setSlot(e.target.value)} style={{ marginTop: 4 }}>

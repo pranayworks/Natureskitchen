@@ -1,4 +1,5 @@
 "use client";
+import CashChecks from "@/components/owner/CashChecks";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { IndianRupee, Receipt, Armchair, ChefHat, CalendarClock, BookOpen, QrCode, Users } from "lucide-react";
@@ -71,6 +72,7 @@ function Overview({ shop }) {
           </Panel>
         )}
       </div>
+      {shop.role === "owner" && <CashChecks shop={shop} limit={3} compact />}
       {r?.items?.length > 0 && (
         <Panel title="Best sellers today">
           <ul className="own-book">{r.items.slice(0, 5).map((i) => <li key={i.name}><strong>{i.qty}×</strong> {i.name} · {rupees(i.revenue)}</li>)}</ul>

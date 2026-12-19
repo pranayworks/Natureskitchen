@@ -198,3 +198,27 @@ select pg_temp.chk('another shop''s owner can''t see shop A''s bill payments', (
 select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444',false) \gset
 select pg_temp.chk('shop A''s cashier can see them', (select count(*) = 2 from public.table_payments));
 reset role;
+
+-- 13. Daily cash check: blind count, expected worked out on the server, waiters can't count, others can't see
+reset role;
+insert into public.orders (id, shop_id, items, amount, payment_mode) values
+  ('cccccccc-1111-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', '[{"item_id":"x","name":"Tea","qty":10,"price":15}]', 150, 'cash'),
+  ('cccccccc-1111-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', '[{"item_id":"x","name":"Tea","qty":4,"price":15}]', 60, 'cash');
+select public.mark_order_paid('cccccccc-1111-0000-0000-000000000001', 'cash', '');
+select public.mark_order_paid('cccccccc-1111-0000-0000-000000000002', 'cash', '');
+update public.orders set cash_received_at = now() where id = 'cccccccc-1111-0000-0000-000000000001';  -- ₹150 received; ₹60 not yet
+set role authenticated;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444',false) \gset
+select pg_temp.chk('cash check: ₹500 float + ₹150 cash sales, ₹620 in drawer = ₹30 short', (select (r->>'expected_sales')::int = 150 and (r->>'difference')::int = -30 from (select public.cash_tally_save('aaaaaaaa-0000-0000-0000-000000000001', 500, 620, 'evening') r) x));
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','33333333-3333-3333-3333-333333333333',false) \gset
+do $$ begin perform public.cash_tally_save('aaaaaaaa-0000-0000-0000-000000000001', 0, 9999, ''); exception when others then null; end $$;
+select pg_temp.chk('a waiter can''t save a cash count or read them', (select count(*) = 0 from public.cash_tallies));
+do $$ begin insert into public.cash_tallies (shop_id, day, counted, expected_sales, difference) values ('aaaaaaaa-0000-0000-0000-000000000001', current_date, 1, 1, 0); exception when others then null; end $$;
+select set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222',false) \gset
+select pg_temp.chk('another shop''s owner can''t see shop A''s cash counts', (select count(*) = 0 from public.cash_tallies));
+do $$ begin perform public.cash_tally_save('aaaaaaaa-0000-0000-0000-000000000001', 0, 1, ''); exception when others then null; end $$;
+select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111',false) \gset
+select pg_temp.chk('the owner sees exactly one count, saved by the cashier, nobody could add a fake one', (select count(*) = 1 and bool_and(by_role = 'cashier') from public.cash_tallies));
+reset role;

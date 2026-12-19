@@ -3,7 +3,7 @@ import { useState } from "react";
 import { indiaTime, rupees } from "@/lib/format";
 import { handOver } from "@/components/kot/TokenMatch";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
-import { slotLabel } from "@/lib/schedule";
+import { slotLabel, isOnTheWay } from "@/lib/schedule";
 
 // One order on the KOT screen.
 // Online orders: Ready -> Hand over.
@@ -47,7 +47,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       {(order.table_no || order.pickup_at) && (
         <div className="row" style={{ gap: 8 }}>
           {order.table_no && <span className="kot-table">🍽️ Table {order.table_no}</span>}
-          {order.pickup_at && <span className="kot-later">⏰ Ready by {slotLabel(order.pickup_at)}</span>}
+          {order.pickup_at && <span className="kot-later">{isOnTheWay(order) ? `🛵 On the way · arriving ${slotLabel(order.pickup_at)}` : `⏰ Ready by ${slotLabel(order.pickup_at)}`}</span>}
         </div>
       )}
       {cashDue && (

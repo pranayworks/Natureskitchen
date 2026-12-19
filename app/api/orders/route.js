@@ -8,7 +8,7 @@ import { createPayment, phonepeConfigured } from "@/lib/phonepe";
 import { createCashfreeOrder, cashfreeConfigured } from "@/lib/cashfree";
 import { clientHash } from "@/lib/secure";
 import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
-import { checkPickup } from "@/lib/schedule";
+import { checkPickup, checkArrive } from "@/lib/schedule";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +47,11 @@ export async function POST(req) {
   if (body?.pickupAt) {
     if (!hasFeature(shop, "schedule")) return fail("This shop doesn't take orders for later. Please order for now.", 400, "noSchedule");
     pickupAt = checkPickup(shop, body.pickupAt);
+    if (!pickupAt) return fail("That time isn't available any more. Please pick another time.", 400, "badTime");
+  } else if (body?.arriveIn !== undefined && body?.arriveIn !== null && !tableNo) {
+    // "I'm on my way": ready in 5–30 minutes, when the customer arrives.
+    if (!hasFeature(shop, "schedule")) return fail("This shop doesn't take orders for later. Please order for now.", 400, "noSchedule");
+    pickupAt = checkArrive(shop, body.arriveIn);
     if (!pickupAt) return fail("That time isn't available any more. Please pick another time.", 400, "badTime");
   }
   const extra = { ...(tableNo ? { table_no: tableNo } : {}), ...(pickupAt ? { pickup_at: pickupAt.toISOString() } : {}) };

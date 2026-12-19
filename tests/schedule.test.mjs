@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickupSlots, checkPickup, slotLabel, isUpcoming } from "../lib/schedule.js";
+import { pickupSlots, checkPickup, slotLabel, isUpcoming, checkArrive, isOnTheWay } from "../lib/schedule.js";
 
 // 10:07 am India time = 04:37 UTC
 const now = new Date("2026-12-20T04:37:00Z");
@@ -30,4 +30,15 @@ test("KOT: a later order waits until 20 minutes before its time", () => {
   assert.equal(isUpcoming({ pickup_at: "2026-12-20T05:30:00Z" }, now), true);
   assert.equal(isUpcoming({ pickup_at: "2026-12-20T04:50:00Z" }, now), false);
   assert.equal(isUpcoming({ pickup_at: null }, now), false);
+});
+
+test("on my way: ready in 5–30 min while the shop is open; other values refused", () => {
+  assert.equal(slotLabel(checkArrive({}, 10, now)), "10:17 am");
+  assert.equal(checkArrive({}, 7, now), null);
+  assert.equal(checkArrive({}, "abc", now), null);
+  assert.equal(checkArrive({ opens_at: "06:00", closes_at: "10:15" }, 15, now), null, "shop closes before they arrive");
+  const o = { paid_at: now.toISOString(), pickup_at: checkArrive({}, 15, now).toISOString() };
+  assert.equal(isOnTheWay(o), true);
+  assert.equal(isOnTheWay({ paid_at: now.toISOString(), pickup_at: new Date(now.getTime() + 3 * 3600000).toISOString() }), false);
+  assert.equal(isUpcoming(o, now), false, "made straight away, not parked in 'For later'");
 });
