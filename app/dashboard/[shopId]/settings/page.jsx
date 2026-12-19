@@ -5,6 +5,7 @@ import ShopHours from "@/components/owner/ShopHours";
 import GrowthSettings from "@/components/owner/GrowthSettings";
 import BillSettings from "@/components/owner/BillSettings";
 import PrinterPanel from "@/components/owner/PrinterPanel";
+import DataExport from "@/components/owner/DataExport";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
@@ -34,6 +35,7 @@ function Settings({ shop, reload }) {
       <BillSettings shop={shop} onChange={reload} />
       {(hasFeature(shop, "print") || hasFeature(shop, "tables")) && <PrinterPanel allowAuto={hasFeature(shop, "print")} />}
       {items && <GrowthSettings shop={shop} items={items} onChange={reload} />}
+      <DataExport shop={shop} />
       <p className="ad-muted" style={{ fontSize: 13 }}>Your shop agreement: <a href="/shop-agreement" target="_blank" rel="noreferrer">read it here</a>.</p>
     </div>
   );
