@@ -23,9 +23,13 @@ export default function KotBoard({ shop }) {
   const load = useCallback(async () => {
     let data = null, failed = false;
     try {
-      const r = await selectCompat((c) => supabaseBrowser().from("orders").select(c)
-        .eq("shop_id", shop.id).eq("day", indiaToday()).in("status", ["paid", "handed_over"]).order("token"),
-        "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at", ["cash_received_at", "table_no", "pickup_at"]);
+      // Gives up after 8 s: without internet the request can keep retrying for a long time.
+      const r = await Promise.race([
+        selectCompat((c) => supabaseBrowser().from("orders").select(c)
+          .eq("shop_id", shop.id).eq("day", indiaToday()).in("status", ["paid", "handed_over"]).order("token"),
+          "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at", ["cash_received_at", "table_no", "pickup_at"]),
+        new Promise((resolve) => setTimeout(() => resolve({ error: { message: "timeout" } }), 8000)),
+      ]);
       if (r.error) failed = true; else data = r.data;
     } catch { failed = true; }
     // Internet drop: keep showing the last orders we had (saved on this device) instead of a blank screen.
@@ -57,7 +61,8 @@ export default function KotBoard({ shop }) {
       .subscribe();
     const poll = setInterval(load, 15000); // backup in case the live connection drops
     window.addEventListener("online", load);
-    return () => { sb.removeChannel(channel); clearInterval(poll); window.removeEventListener("online", load); };
+    window.addEventListener("offline", load);
+    return () => { sb.removeChannel(channel); clearInterval(poll); window.removeEventListener("online", load); window.removeEventListener("offline", load); };
   }, [shop.id, load]);
 
   const print = (o) => {
