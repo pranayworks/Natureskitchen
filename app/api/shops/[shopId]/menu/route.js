@@ -20,7 +20,7 @@ export async function GET(_req, { params }) {
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
   if (!shop) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const { data: items, error } = await selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId).eq("available", true).order("sort_order").order("name"),
-    "id, name, category, price, counter_only, diet, spice, description, stock", ["diet", "spice", "description", "stock"]);
+    "id, name, category, price, counter_only, diet, spice, description, stock, photo_url", ["diet", "spice", "description", "stock", "photo_url"]);
   if (error) return NextResponse.json({ error: "Could not load the menu" }, { status: 500 });
   // Dine-in running bills (pay at the end) work once the database has table bills.
   if (hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0) {

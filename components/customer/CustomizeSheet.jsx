@@ -15,6 +15,7 @@ export default function CustomizeSheet({ item, t, noteLabel, onAdd, onClose }) {
 
   return (
     <Sheet title={item.name} onClose={onClose} closeLabel={t.close}>
+      {item.photo_url && <img className="sheet-photo" src={item.photo_url} alt={item.name} />}
       {item.description && <p className="muted" style={{ margin: "0 0 12px" }}>{item.description}</p>}
       {item.spice && (
         <fieldset className="spice-pick">

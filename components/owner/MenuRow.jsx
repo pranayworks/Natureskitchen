@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import DietMark from "@/components/customer/DietMark";
+import MenuPhoto from "@/components/owner/MenuPhoto";
 
 const DIETS = [["", "Not set"], ["veg", "Veg"], ["nonveg", "Non-veg"], ["egg", "Egg"]];
 
 // One menu item in the shop's menu editor, with an Edit mode for name, category and price.
-export default function MenuRow({ item, stock = false, onSave, onDelete }) {
+export default function MenuRow({ item, shopId, stock = false, onSave, onDelete, onChanged }) {
   const [editing, setEditing] = useState(false);
   const blank = () => ({ name: item.name, category: item.category, price: String(item.price), diet: item.diet || "", description: item.description || "", spice: !!item.spice, stock: item.stock ?? "" });
   const [form, setForm] = useState(blank);
@@ -70,6 +71,7 @@ export default function MenuRow({ item, stock = false, onSave, onDelete }) {
 
   return (
     <div className="row" style={{ padding: 12, borderBottom: "1px solid var(--line)" }}>
+      {"photo_url" in item && <MenuPhoto shopId={shopId} item={item} onChanged={onChanged} />}
       <div style={{ flex: "1 1 160px" }}>
         <div style={{ fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}><DietMark diet={item.diet} />{item.name}</div>
         <div className="muted" style={{ fontSize: 13 }}>

@@ -41,7 +41,7 @@ export default function MenuEditor({ shop, onShopChange }) {
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <p className="ad-muted" style={{ margin: 0 }}>Changes show on the customer menu at once. Mark each dish veg or non-veg so customers can filter; tick &quot;Ask spice level&quot; for biryani and curries.{hasFeature(shop, "stock") ? " Set today's stock and the item goes sold out by itself when it runs out." : ""}</p>
+      <p className="ad-muted" style={{ margin: 0 }}>Changes show on the customer menu at once. Add a food photo to each dish (tap "+ Photo": camera or gallery). Mark each dish veg or non-veg so customers can filter; tick &quot;Ask spice level&quot; for biryani and curries.{hasFeature(shop, "stock") ? " Set today's stock and the item goes sold out by itself when it runs out." : ""}</p>
       {error && <p className="err">{error}</p>}
       {items?.length === 0 && (
         <div className="card">
@@ -53,7 +53,7 @@ export default function MenuEditor({ shop, onShopChange }) {
       )}
       {items?.length > 0 && (
         <div className="card" style={{ padding: 0 }}>
-          {items.map((it) => <MenuRow key={it.id} item={it} stock={hasFeature(shop, "stock")} onSave={(patch) => run(sb.from("menu_items").update(patch).eq("id", it.id))}
+          {items.map((it) => <MenuRow key={it.id} item={it} shopId={shop.id} onChanged={load} stock={hasFeature(shop, "stock")} onSave={(patch) => run(sb.from("menu_items").update(patch).eq("id", it.id))}
             onDelete={() => run(sb.from("menu_items").delete().eq("id", it.id))} />)}
         </div>
       )}

@@ -22,7 +22,8 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus }) {
   return (
     <div className="card row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
       <div className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
-        {icon(item) && <span aria-hidden="true" style={{ fontSize: 30 }}>{icon(item)}</span>}
+        {item.photo_url ? <img className="item-photo" src={item.photo_url} alt={item.name} loading="lazy" width={84} height={84} />
+          : icon(item) && <span aria-hidden="true" style={{ fontSize: 30 }}>{icon(item)}</span>}
         <div>
           {popular && <span className="badge">★ {t.popular}</span>}
           <div className="item-title"><DietMark diet={item.diet} label={t.diet?.[item.diet]} /><span>{item.name}</span></div>

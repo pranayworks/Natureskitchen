@@ -3,18 +3,11 @@ import { revalidatePath } from "next/cache";
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
+import { imageType } from "@/lib/imageType";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
 const MAX = 2 * 1024 * 1024;
-
-// Recognise real image files by their first bytes, not by what the upload claims to be.
-function imageType(b) {
-  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["image/jpeg", "jpg"];
-  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return ["image/png", "png"];
-  if (b.length > 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return ["image/webp", "webp"];
-  return null;
-}
 
 // Owner photo for a testimonial. Paytoken team only. Body: the image file itself.
 export async function POST(req) {
