@@ -221,7 +221,7 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
       <label>Paid until<input type="date" value={f.paidUntil} onChange={set("paidUntil")} /></label>
       <label>Owner&apos;s WhatsApp<input inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
       <label>Type of shop<select value={f.businessType} onChange={set("businessType")}>{TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].label}</option>)}</select></label>
-      <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} /></label>
+      <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} placeholder={`${slugify(c.name) || "ravi-tea"} (optional)`} /></label>
       <label>Payments<select value={f.paymentMode} onChange={set("paymentMode")}><option value="test">Test mode (no real money)</option><option value="cashfree">{live ? "Live (Cashfree)" : "Cashfree test (sandbox)"}</option></select></label>
       <label>Shop&apos;s share of each payment (%)<input inputMode="decimal" value={f.splitPercent} onChange={set("splitPercent")} /></label>
       <label className="full">Private note<textarea rows={2} maxLength={500} value={f.note} onChange={set("note")} /></label>

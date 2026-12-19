@@ -112,3 +112,16 @@ test("admin: tick extra features for one shop on a plan; plan changes keep those
   assert.equal(u.status, 200, JSON.stringify(u.json));
   assert.deepEqual(shop.features, ["options", "tables", "schedule"], "print removed (plan), schedule added (plan), tables kept (shop extra)");
 });
+
+test("admin edit: a blank short link is left alone, a bad one is refused, a good one is saved", async () => {
+  db.shops[0].slug = "";
+  let r = await admin(clients, { action: "update", shopId: SHOP, slug: "", features: ["tables"], planKey: "" });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(db.shops[0].features, ["tables"]);
+  assert.equal((await admin(clients, { action: "update", shopId: SHOP, slug: "admin" })).status, 400);
+  r = await admin(clients, { action: "update", shopId: SHOP, slug: "ravi-hotel" });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(db.shops[0].slug, "ravi-hotel");
+  r = await admin(clients, { action: "update", shopId: SHOP, slug: "", note: "hi" });
+  assert.equal(db.shops[0].slug, "ravi-hotel", "blank doesn't wipe an existing short link");
+});

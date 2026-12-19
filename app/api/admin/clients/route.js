@@ -162,7 +162,12 @@ export async function POST(req) {
       if (b.ownerPhone !== undefined) { if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Invalid phone"); patch.owner_phone = b.ownerPhone || ""; }
       if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
       if (b.businessType !== undefined) { if (!TYPE_KEYS.includes(b.businessType)) return fail("Invalid type"); patch.business_type = b.businessType; }
-      if (b.slug !== undefined) { if (!validSlug(b.slug)) return fail("Short link: 3–40 small letters, numbers or dashes, and not a website page name"); patch.slug = b.slug; }
+      // A blank short link means "leave it as it is" (shops made before short links have none; printed QRs need an existing one kept).
+      if (b.slug !== undefined && String(b.slug).trim() !== "" && b.slug !== shop.slug) {
+        const slug = String(b.slug).trim().toLowerCase();
+        if (!validSlug(slug)) return fail("Short link: 3–40 small letters, numbers or dashes (like ravi-tea), and not a website page name. Or leave it blank.");
+        patch.slug = slug;
+      }
       if (b.paymentMode !== undefined) {
         if (!["test", "cashfree"].includes(b.paymentMode)) return fail("Invalid payment mode");
         // Real money must go straight to the shop's own bank (Easy Split), never sit in Paytoken's account.
