@@ -7,6 +7,8 @@ import { renewalsDue, whenText, niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
 import { logActivity } from "@/lib/activity";
 import { logoImg } from "@/lib/leadEmail";
+import { usageReport } from "@/lib/usage";
+import { sendTeamEmail } from "@/lib/teamEmail";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -71,5 +73,26 @@ export async function GET(req) {
       result.emailed = res.ok;
     } catch { /* the popup in the console still shows them */ }
   }
+  // Storage check: email the team when the database or photo storage is 70% full (once a day while it stays so).
+  try {
+    const { data: u } = await db.rpc("system_usage");
+    if (u) {
+      const r = usageReport(u);
+      result.storage = { db: r.db.pct, files: r.files.pct };
+      if (r.worst !== "ok") {
+        const lines = [`Database: ${r.db.text} (${r.db.pct}%)`, `Photos and files: ${r.files.text} (${r.files.pct}%)`,
+          r.monthsLeft !== null ? `At the last 30 days' pace, the database fills in about ${r.monthsLeft} months.` : "",
+          r.plan === "Supabase Free" ? "Upgrade the Supabase project (Mumbai) to Pro: 8 GB database, 100 GB files." : "Add more disk in Supabase, or ask Claude to archive old orders."].filter(Boolean);
+        result.storageEmailed = await sendTeamEmail({
+          key: `usage-${today}`,
+          subject: `${r.worst === "critical" ? "🚨" : "⚠️"} Paytoken storage ${Math.max(r.db.pct, r.files.pct)}% full`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto"><div style="background:#E8344F;padding:14px 16px;border-radius:10px 10px 0 0">${logoImg()}</div>
+            <h2 style="margin:12px 0;color:${r.worst === "critical" ? "#b91c1c" : "#92400e"}">Storage is getting full (${r.plan})</h2>
+            ${lines.map((l) => `<p style="margin:6px 0;font-size:15px">${esc(l)}</p>`).join("")}
+            <p><a href="https://supabase.com/dashboard/org/_/usage" style="display:inline-block;background:#CC1F3C;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px">Open Supabase usage</a></p></div>`,
+        });
+      }
+    }
+  } catch { /* storage check is a bonus; renewals above already ran */ }
   return NextResponse.json(result);
 }

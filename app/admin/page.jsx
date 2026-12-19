@@ -5,6 +5,7 @@ import { Store, IndianRupee, AlertTriangle, Inbox, Footprints, CalendarClock, Me
 import { waTo } from "@/components/admin/welcome";
 import { whenText, checkInMessage } from "@/lib/renewal";
 import AdminShell from "@/components/admin/AdminShell";
+import StorageMeter from "@/components/admin/StorageMeter";
 import { Stat, Panel, Empty, Progress, Notice, Badge } from "@/components/admin/ui";
 import { useAdminApi } from "@/components/admin/useAdminApi";
 import { useOwner } from "@/components/owner/useOwner";
@@ -87,6 +88,7 @@ export default function Overview() {
                 </ul>
               )}
             </Panel>
+            <StorageMeter />
           </div>
         </>
       )}
